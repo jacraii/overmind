@@ -1,0 +1,42 @@
+# AI Command Center
+
+One screen for talking to your coding agents, watching them work and deciding what they're allowed to do.
+
+![The command center with the practice bot waiting for a review](docs/screenshot.jpg)
+
+## What it does
+
+- **Group chat and solo chats.** Message everyone, one agent, or use `@claude`.
+- **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
+- **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you.
+- **Live view.** The dots on the core are real board items. Beams and bursts are real agent activity. The slow drifting is decoration.
+- **Real usage.** Numbers come from the agent. If there is no reading, you see a question mark.
+- **Show mode.** A full-screen version for recording.
+
+## What works today
+
+| Agent | Status |
+| --- | --- |
+| Claude | Built with Anthropic's Claude Agent SDK. Tested with a stand-in, not yet with a signed-in account. |
+| Astra (Codex) | Shows in the app but isn't connected yet. |
+| Practice bot | Works. It is scripted, not AI, and changes no files. |
+
+## Start it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+**Windows:** double-click `Start Command Center.cmd`. The first start downloads what it needs.
+
+**Anything else:** run `npm install`, then `npm start`.
+
+To connect Claude, double-click `Sign in to Claude.cmd` (or run `npm run signin`) and follow Anthropic's own sign-in page. This app never sees your password. Then press **Check again** in the Claude chat.
+
+Claude's work here counts toward your normal Claude plan limits. API keys are removed before Claude starts, so this app can't run up an API bill.
+
+## Privacy
+
+The app only accepts connections from the computer it runs on. Chats and boards stay in the `data` folder, which is never uploaded to GitHub. What you send to an agent goes to the company that makes it.
+
+## For developers
+
+`npm test` runs the checks. Agents live in `lib/agents`; each one has `refresh()` and `run()`, and `practice.mjs` is the smallest example. Design sources are in [docs/design-references.md](docs/design-references.md).

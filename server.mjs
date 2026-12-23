@@ -1,0 +1,102 @@
+// Serves the screen to this computer only. It can run agents, so it refuses other sites and devices.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Store } from './lib/store.mjs';
+import { Hub, UserError } from './lib/hub.mjs';
+import { createClaude } from './lib/agents/claude.mjs';
+import { createPractice } from './lib/agents/practice.mjs';
+import { createCodex } from './lib/agents/codex.mjs';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const FONTS = path.join(ROOT, 'node_modules/@fontsource-variable/saira/files');
+const FILES = {
+  '/': ['public/index.html', 'text/html; charset=utf-8'],
+  '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
+  '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
+  '/stage.js': ['public/stage.js', 'text/javascript; charset=utf-8'],
+  '/saira.woff2': [path.join(FONTS, 'saira-latin-wdth-normal.woff2'), 'font/woff2'],
+};
+const HEADERS = {
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store',
+};
+
+export function createServer(hub, { port }) {
+  const own = () => [`127.0.0.1:${port()}`, `localhost:${port()}`];
+  const screens = new Set();
+  const push = (type, data) => { for (const res of screens) res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`); };
+  let timer;
+  hub.on('change', () => { timer ??= setTimeout(() => { timer = null; push('state', { state: hub.snapshot() }); }, 60); });
+  hub.on('delta', (d) => push('delta', d));
+  hub.on('pulse', (p) => push('pulse', p));
+
+  const actions = {
+    '/api/message': (b) => hub.send(b.projectId, b.roomId, b.text),
+    '/api/stop': (b) => hub.stop(b.projectId),
+    '/api/review': (b) => hub.decide(b.projectId, b.reviewId, b.decision, b.note),
+    '/api/board': (b) => hub.editBoard(b.projectId, b.change ?? {}),
+    '/api/agents/check': async () => { await Promise.all([...hub.agents.values()].map((a) => a.refresh())); hub.changed(); },
+    '/api/project/add': (b) => {
+      const folder = path.resolve(String(b.path ?? '').trim().replace(/^"|"$/g, ''));
+      if (!b.path?.trim() || !fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw new UserError('That folder was not found. Copy its full path from File Explorer.');
+      const same = Object.values(hub.store.state.projects).find((p) => p.path.toLowerCase() === folder.toLowerCase());
+      if (same) hub.store.state.activeProjectId = same.id;
+      else hub.store.addProject(String(b.name ?? '').trim().slice(0, 60) || path.basename(folder), folder);
+      hub.changed();
+    },
+    '/api/project/open': (b) => { hub.store.state.activeProjectId = hub.project(b.projectId).id; hub.changed(); },
+  };
+
+  return http.createServer(async (req, res) => {
+    const send = (code, body, type = 'application/json') => { res.writeHead(code, { ...HEADERS, 'content-type': type }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
+    try {
+      if (!own().includes(req.headers.host)) return send(403, { error: 'Open this from the computer it runs on.' });
+      const { pathname } = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET') {
+        if (pathname === '/api/events') {
+          res.writeHead(200, { ...HEADERS, 'content-type': 'text/event-stream' });
+          res.write(`data: ${JSON.stringify({ type: 'state', state: hub.snapshot() })}\n\n`);
+          screens.add(res);
+          const beat = setInterval(() => res.write(': hi\n\n'), 25_000);
+          return req.on('close', () => { clearInterval(beat); screens.delete(res); });
+        }
+        const file = FILES[pathname];
+        return file ? send(200, fs.readFileSync(path.resolve(ROOT, file[0])), file[1]) : send(404, { error: 'Not found.' });
+      }
+      const action = req.method === 'POST' && Object.hasOwn(actions, pathname) && actions[pathname];
+      if (!action) return send(404, { error: 'Not found.' });
+      const origin = req.headers.origin;
+      if ((origin && !own().some((h) => origin === `http://${h}`)) || !req.headers['content-type']?.startsWith('application/json'))
+        return send(403, { error: 'Another website tried to use this app, so it was blocked.' });
+      let body = '';
+      for await (const chunk of req) { body += chunk; if (body.length > 300_000) return send(413, { error: 'That is too much to send at once.' }); }
+      await action(JSON.parse(body || '{}'));
+      send(200, { ok: true });
+    } catch (error) {
+      if (!(error instanceof UserError)) console.error(error);
+      send(error instanceof UserError ? 400 : 500, { error: error instanceof UserError ? error.message : 'Something broke in the app. The black window has the details.' });
+    }
+  });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const PORT = Number(process.env.PORT) || 4777;
+  const store = new Store(process.env.COMMAND_CENTER_DATA || path.join(ROOT, 'data'));
+  if (!Object.keys(store.state.projects).length) {
+    const playground = path.join(ROOT, 'playground');
+    fs.mkdirSync(playground, { recursive: true });
+    store.addProject('Playground', playground);
+  }
+  const agents = [createClaude(), createCodex(), createPractice()];
+  const hub = new Hub(store, agents);
+  const url = `http://localhost:${PORT}`;
+  const open = () => { if (process.argv.includes('--open')) execFile(process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [url], () => {}); };
+  const server = createServer(hub, { port: () => PORT });
+  server.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.log(`Already running at ${url}`); open(); } else throw e; });
+  server.listen(PORT, '127.0.0.1', () => { console.log(`AI Command Center is running at ${url}\nKeep this window open. Close it to stop.`); open(); });
+  Promise.all(agents.map((a) => a.refresh())).then(() => hub.changed());
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { for (const id of hub.running.keys()) hub.stop(id); store.flush(); process.exit(0); });
+}

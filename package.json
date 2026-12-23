@@ -1,0 +1,21 @@
+{
+  "name": "ai-command-center",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One local screen for all your coding agents: chats, a shared project board, reviews and real usage.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs --open",
+    "dev": "node server.mjs",
+    "signin": "node lib/signin.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.357",
+    "@anthropic-ai/sdk": ">=0.93.0",
+    "@fontsource-variable/saira": "^5.0.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^4.0.0"
+  }
+}
