@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store } from './lib/store.mjs';
 import { Hub, UserError } from './lib/hub.mjs';
+import { createMonitor, listFiles } from './lib/system.mjs';
 import { createClaude } from './lib/agents/claude.mjs';
 import { createPractice } from './lib/agents/practice.mjs';
 import { createCodex } from './lib/agents/codex.mjs';
@@ -16,6 +17,7 @@ const FILES = {
   '/': ['public/index.html', 'text/html; charset=utf-8'],
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
+  '/diagrams.js': ['public/diagrams.js', 'text/javascript; charset=utf-8'],
   '/stage.js': ['public/stage.js', 'text/javascript; charset=utf-8'],
   '/saira.woff2': [path.join(FONTS, 'saira-latin-wdth-normal.woff2'), 'font/woff2'],
 };
@@ -32,6 +34,9 @@ export function createServer(hub, { port }) {
   hub.on('change', () => { timer ??= setTimeout(() => { timer = null; push('state', { state: hub.snapshot() }); }, 60); });
   hub.on('delta', (d) => push('delta', d));
   hub.on('pulse', (p) => push('pulse', p));
+
+  const read = createMonitor();
+  setInterval(() => { if (screens.size) push('system', { system: read() }); }, 2000).unref();
 
   const actions = {
     '/api/message': (b) => hub.send(b.projectId, b.roomId, b.text),
@@ -63,6 +68,7 @@ export function createServer(hub, { port }) {
           const beat = setInterval(() => res.write(': hi\n\n'), 25_000);
           return req.on('close', () => { clearInterval(beat); screens.delete(res); });
         }
+        if (pathname === '/api/map') return send(200, await listFiles(hub.project(hub.store.state.activeProjectId).path));
         const file = FILES[pathname];
         return file ? send(200, fs.readFileSync(path.resolve(ROOT, file[0])), file[1]) : send(404, { error: 'Not found.' });
       }

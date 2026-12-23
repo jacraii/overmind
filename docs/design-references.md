@@ -10,5 +10,9 @@ Looked at on TikTok in December 2026. Only covers and partial frames were seen, 
 | [Joe Builds Systems](https://www.tiktok.com/@joebuildssystems/video/7700300479254842637) | Chunky blocks of colour instead of thin boxes |
 | [Bryan Valdes](https://www.tiktok.com/@theaveragenoobfb/video/7637235485647080735) | Chat, agent status and approvals on one screen |
 | [Ryan Ayler](https://www.tiktok.com/@ryan_ayler/video/7632927533402459405) | A shared board beside the agents |
+| [#jarvisai covers](https://www.tiktok.com/tag/jarvisai) | Near-black screens, a cyan ring reactor with tick marks |
+| [OpenClaw JARVIS UI](https://github.com/jincocodev/openclaw-jarvis-ui) | Wireframe ball, corner brackets, system readouts |
+
+The colours come from the Neon District chat theme: cyan, yellow, hot red and violet on near-black.
 
 Many of these dashboards show made-up numbers. This one doesn't.

@@ -9,8 +9,10 @@ One screen for talking to your coding agents, watching them work and deciding wh
 - **Group chat and solo chats.** Message everyone, one agent, or use `@claude`.
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
 - **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you.
-- **Live view.** The dots on the core are real board items. Beams and bursts are real agent activity. The slow drifting is decoration.
-- **Real usage.** Numbers come from the agent. If there is no reading, you see a question mark.
+- **Reactor.** The rings show the seconds, your Claude limits and every item on the board. It turns yellow when an agent needs you. The sweep and the spinning are decoration.
+- **Live diagrams.** Agent flow, the last 30 minutes, a map of your project's files, tokens per day, and your computer's processor and memory.
+- **Real numbers only.** If there is no reading, you see a question mark.
+- **Sound.** Off until you turn it on. Beeps for activity and a spoken "needs you", using a voice already on your computer.
 - **Show mode.** A full-screen version for recording.
 
 ## What works today
