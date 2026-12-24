@@ -1,4 +1,5 @@
 // Draws the dots on the graphics card, plus two kinds of surface: plain ones that hide what's behind them, and the ring of words.
+import { createSea } from '/sea.js';
 export const MAX = 170000;
 const VERT = `precision highp float;
 attribute vec3 a, b, ca, cb; attribute float i;
@@ -70,7 +71,8 @@ export function createPoints(canvas) {
     return kept.get(form);
   };
   const feed = (prog, name, buf, size, type = gl.FLOAT, unit = false, stride = 0, skip = 0) => { const at = prog.at(name); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, type, unit, stride, skip); };
-  let lost = false;
+  let lost = false, sea; // made the first time a ship is shown
+  const smooth = (a, b, x) => { const n = Math.min(1, Math.max(0, (x - a) / (b - a))); return n * n * (3 - 2 * n); };
   canvas.addEventListener('webglcontextlost', () => { lost = true; });
 
   return {
@@ -80,8 +82,13 @@ export function createPoints(canvas) {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       const A = load(prev), B = load(form);
       for (const [f, k] of kept) if (f !== prev && f !== form) { for (const b of [k.p, k.c, k.solid]) if (b) gl.deleteBuffer(b); if (k.words) gl.deleteTexture(k.words); kept.delete(f); }
-      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
+      // The dots gather first, then the detailed ship fades up behind them and they let go. Leaving runs the other way.
+      const scene = form.scene ?? prev.scene; if (scene && sea === undefined) sea = createSea(gl, build, buffer);
+      const shown = !scene || !sea ? 0 : form.scene ? smooth(0.35, 0.8, v.ease) : 1 - smooth(0, 0.4, v.ease), veil = !scene || !sea ? 1 : form.scene ? 1 - smooth(0.72, 1, v.ease) : smooth(0, 0.3, v.ease);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
       const common = ({ u }) => { gl.uniform1f(u.S, v.S); gl.uniform1f(u.k, v.k); gl.uniform2f(u.o, v.cx, v.cy); gl.uniform2f(u.R, v.W, v.H); gl.uniform4f(u.rot, v.c, v.s, v.ct, v.st); };
+      if (shown > 0) sea.draw(v, scene, shown);
+      if (veil <= 0) return;
       const surface = B.solid && (form.words || v.ease > 0.93);
       if (surface) {
         gl.useProgram(mesh.p); common(mesh); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -94,7 +101,7 @@ export function createPoints(canvas) {
       gl.useProgram(dots.p); common(dots); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, form.paint ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
       gl.uniform4fv(dots.u.boatA, prev.boat ?? [0, 0, 0, 0]); gl.uniform4fv(dots.u.boatB, form.boat ?? [0, 0, 0, 0]);
       const lerp = (key) => prev[key] + (form[key] - prev[key]) * v.ease;
-      for (const [name, value] of Object.entries({ kindA: prev.kind ?? 0, kindB: form.kind ?? 0, ease: v.ease, morph: v.morph, d: v.d, size: lerp('size') * (form.paint ? Math.max(0.8, v.S / 235) : 1), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 600, alpha: lerp('alpha'), level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
+      for (const [name, value] of Object.entries({ kindA: prev.kind ?? 0, kindB: form.kind ?? 0, ease: v.ease, morph: v.morph, d: v.d, size: lerp('size') * (form.paint ? Math.max(0.8, v.S / 235) : 1), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 6000, alpha: lerp('alpha') * veil, level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
       feed(dots, 'a', A.p, 3); feed(dots, 'b', B.p, 3); feed(dots, 'ca', A.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'cb', B.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'i', order, 1);
       gl.drawArrays(gl.POINTS, 0, Math.max(prev.n, form.n));
       for (const n of ['a', 'b', 'ca', 'cb', 'i']) gl.disableVertexAttribArray(dots.at(n));

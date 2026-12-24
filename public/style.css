@@ -215,7 +215,7 @@ body.glass {
 body.glass :is(main, .side) { --line: rgb(255 255 255 / .12) !important; --soft: #c4bbb0 !important; }
 body.glass :is(.side, .talk, .strip section, dialog) { background: var(--glass); border: 1px solid var(--rim); border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
 body.glass main { gap: 8px; } body.glass .strip section { padding-inline: 9px; } body.glass .strip :is(th, td) + :is(th, td) { padding-left: 4px; } body.glass .strip { border: 0; gap: 8px; } body.glass .strip section { border-radius: 10px; box-shadow: none; }
-body.glass .stage { border: 1px solid var(--rim); border-radius: 14px; background: linear-gradient(rgb(9 6 10 / .56), rgb(9 6 10 / .7)), url(/painting.jpg) center / cover fixed; } body.glass #points { mix-blend-mode: screen; }
+body.glass .stage { border: 1px solid var(--rim); border-radius: 14px; background: #000; } body.glass .stage::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(9 6 10 / .56), rgb(9 6 10 / .7)), url(/painting.jpg) center / cover fixed; transition: opacity 1.2s; } body.glass .stage.sea::before { opacity: 0; } body.glass #points { mix-blend-mode: screen; }
 body.glass :is(button:not(.plain, .switch, .room, .grid *, .pick *, .tabs *, .tick, .x, .pickers *), input, select, textarea, pre, .tip, .shots img, .shots video, #tray img, .review, #toast) { border-radius: 8px; } body.glass .side select { border-radius: 0; }
 body.glass :is(input, select, .grid button, .pick button, button.quiet, .tabs button) { background-color: rgb(0 0 0 / .28); } body.glass option { background: #1b1416; }
 body.glass :is(button.quiet, .grid button, .pick button, .pickers button):hover { background-color: rgb(255 255 255 / .14); } body.glass :is(.grid, .pick, .pickers) button:is([aria-pressed=true], [aria-current=true]), body.glass .tabs button[aria-current=true] { background-color: #fff; }
@@ -224,3 +224,7 @@ body.glass :is(.grid, .pick) { border-radius: 8px; overflow: hidden; } body.glas
 body.glass .talk { overflow: hidden; } body.glass #composer { margin: 0 12px 12px; border: 1px solid var(--rim); border-radius: 14px; background: rgb(0 0 0 / .32); } body.glass #composer:focus-within { box-shadow: 0 0 0 1px var(--coral); }
 body.glass #text { background: none; border-radius: 0; } body.glass #activity { background: rgb(9 6 10 / .78); border-radius: 0 8px 8px 0; } body.glass #reviews { margin-inline: 12px; } body.glass .review textarea { background: #f3a98d; }
 @media (max-width: 860px) { body.glass { padding: 0; gap: 0; } body.glass.glass :is(.side, .talk) { border-radius: 0; border-width: 0; box-shadow: none; } body.glass main { padding: 10px; } .win .inner { padding: 16px; } #usage-limits div { grid-template-columns: 1fr auto; } #usage-limits u { grid-column: 1 / -1; grid-row: 2; } .nav { display: flex; gap: 20px; margin: 0 0 4px; }  #usage-chart svg text { font-size: 18px; } }
+
+/* The ship scenes are bright, so the words over them turn white with a soft shadow */
+.stage.sea { --dim: #f3eee8; text-shadow: 0 1px 2px rgb(0 0 0 / .75), 0 0 12px rgb(0 0 0 / .55); }
+.stage.sea :not(mark), .stage.sea #readout dt, .stage.sea #subline, .stage.sea #rec { color: #fff; } .stage.sea mark { text-shadow: none; }

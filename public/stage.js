@@ -1,5 +1,6 @@
 // The big picture in the middle. The graphics card draws the dots; labels, threads and readouts are drawn on top.
 import { createPoints } from '/points.js';
+import { FLEET } from '/sea.js';
 import * as F from '/forms.js';
 import * as X from '/scenes.js';
 import { COLORS, CORAL, GOLD, TAU, lorenz, lorenzAt, theme } from '/forms.js';
@@ -47,11 +48,11 @@ export function createStage(canvas, under) {
 
   // Shapes that never change are kept, so switching back to them is instant.
   const once = {}, keep = (id, fn) => () => (once[id] ??= fn());
-  const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, diamonds: X.diamonds, cubes: X.cubes, tesseract: X.tesseract, arcs: X.arcs, fan: X.fan, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, mobius: X.mobius, earth: X.earth, fleet: () => F.ship(true) };
+  const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, diamonds: X.diamonds, cubes: X.cubes, tesseract: X.tesseract, arcs: X.arcs, fan: X.fan, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, mobius: X.mobius, earth: X.earth, fleet: () => F.voyage(FLEET) };
   let step = 0, held = 0;
   const make = {
     ...Object.fromEntries(Object.entries(scenes).map(([id, fn]) => [id, keep(id, fn)])), swarm: () => X.swarm(state), duet: () => X.duet(state.duet?.tasks ?? []), wires: () => X.wires(state, files), flock: () => (once[`flock${step}`] ??= X.flock(step)),
-    brain: () => F.brain(state?.project.board.items ?? []), sphere: keep('sphere', F.sphere), spark: keep('spark', () => F.spark(RAYS)), ship: keep('ship', () => F.ship()), field: keep('field', F.field), attractor: keep('attractor', F.attractor), knot: keep('knot', F.knot),
+    brain: () => F.brain(state?.project.board.items ?? []), sphere: keep('sphere', F.sphere), spark: keep('spark', () => F.spark(RAYS)), ship: keep('ship', () => F.voyage()), field: keep('field', F.field), attractor: keep('attractor', F.attractor), knot: keep('knot', F.knot),
     city: () => F.city(files, touched()), ring: () => F.ring(state, files), clusters: () => F.clusters(files, touched()), calendar: () => F.calendar(state?.usage.days ?? {}), layers: () => F.layers(state, files),
   };
   const touched = () => new Set(Object.values(state?.project.rooms ?? {}).flat().flatMap((m) => m.files ?? []).map((p) => p.replaceAll('\\', '/')));
@@ -62,6 +63,7 @@ export function createStage(canvas, under) {
     clock += dt; morph = still.matches ? 1 : Math.min(1, morph + dt / (options.quick ? 0.35 : 1.5));
     // Fish, then a swarm, then birds
     if (form.hold && !still.matches && (held += dt) > form.hold) { step = (step + 1) % 3; rebuild(name, true); }
+    canvas.parentElement.classList.toggle('sea', !!form.scene);
     canvas.parentElement.classList.toggle('flip', !!form.flip && !still.matches && Math.floor(clock / 2.4) % 2 === 1);
     const ease = morph * morph * (3 - 2 * morph), busy = state.agents.some((a) => a.status === 'working'), waiting = state.agents.some((a) => a.status === 'waiting');
     heat += ((busy ? 1 : waiting ? 0.4 : 0) - heat) * Math.min(1, dt * 2.5);
@@ -69,7 +71,7 @@ export function createStage(canvas, under) {
     else if (options.spin) turn += dt * (0.22 + heat * 0.5);
 
     g.clearRect(0, 0, W, H);
-    const cx = W / 2, cy = H * (W < 480 ? 0.54 : 0.49), S = Math.min(W * 0.4, H * 0.41) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * 0.05), lens = form.flat ? 0 : 0.2;
+    const cx = W / 2, cy = H * (W < 480 ? 0.54 : 0.49), S = Math.min(W * 0.4, H * 0.41) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * (form.bob ?? 0.05)), lens = form.flat ? 0 : 0.2;
     const s = Math.sin(turn), c = Math.cos(turn), st = Math.sin(tilt), ct = Math.cos(tilt);
     const at = ([x, y, z]) => { const X = x * c - z * s, Z = x * s + z * c; const d = y * st + Z * ct, q = 1 / (1 - d * lens); return [cx + X * S * q, cy - (y * ct - Z * st) * S * q, d]; };
     const spot = (i) => at([form.p[i * 3], form.p[i * 3 + 1], form.p[i * 3 + 2]]);
@@ -98,7 +100,7 @@ export function createStage(canvas, under) {
       if (name === 'knot') form.marks.forEach((m, i) => { const q = at(m); note(`crossing ${i + 1}/3`, q[0], q[1], i % 2 ? -1 : 1); });
       if (name === 'clusters') form.spots.slice(0, 40).filter((q, i) => q?.mine || i % 13 === 4).slice(0, 5).forEach((q, i) => { const b = at(q.at); note(q.name.split('/').at(-1), b[0], b[1], i % 2 ? -1 : 1); });
       if (name === 'city' && form.spots.length) { const tall = [...form.spots].sort((a, b) => b.mine - a.mine || !!b.name - !!a.name || b.h - a.h); [tall[0], tall[3], tall[7]].filter(Boolean).forEach((q, i) => card(`city / ${q.name ? q.name.split('/').at(-1) : 'abc'[i]}`, at(q.at), [1, -1, 1][i], [-40, -14, 12][i])); }
-      if (name === 'ship') form.spots.forEach((q) => card(q.name, at(F.rock(q.at, clock % 600, form.boat[3])), q.dir, q.dy));
+      if (name === 'ship') form.spots.forEach((q) => card(q.name, at(F.rock(q.at, clock % 6000, form.boat[3])), q.dir, q.dy));
       if (name === 'calendar' && form.today) { const q = at(form.today); note('today', q[0], q[1], -1); }
       if (name === 'brain' || name === 'sphere') callouts(W, H, spot, ease);
     }

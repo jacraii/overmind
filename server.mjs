@@ -29,6 +29,7 @@ const FILES = {
   '/forms.js': ['public/forms.js', 'text/javascript; charset=utf-8'],
   '/scenes.js': ['public/scenes.js', 'text/javascript; charset=utf-8'],
   '/points.js': ['public/points.js', 'text/javascript; charset=utf-8'],
+  '/sea.js': ['public/sea.js', 'text/javascript; charset=utf-8'],
   '/stage.js': ['public/stage.js', 'text/javascript; charset=utf-8'],
   '/grotesk.woff2': [path.join(FONTS, '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2'), 'font/woff2'],
   '/mono.woff2': [path.join(FONTS, '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'), 'font/woff2'],
