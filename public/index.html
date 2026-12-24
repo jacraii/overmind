@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Command Center</title>
+<title>Overmind</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Cpath d='M16 4v24M5 10l22 12M5 22l22-12M10 5l12 22M22 5L10 27' stroke='%23e07b57' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body data-view="chat">
 <aside class="side">
-  <div class="brand"><b>command</b>center</div>
+  <div class="brand"><b>over</b>mind</div>
   <select id="project" aria-label="Project"></select>
   <nav id="rooms" aria-label="Chats"></nav>
   <button class="plain" id="add-project">+ Add project</button>
@@ -28,6 +28,8 @@
     <div id="today"></div>
     <div class="limit" id="limit-day"></div>
     <div class="limit" id="limit-week"></div>
+    <div class="limit" id="astra-day" hidden></div>
+    <div class="limit" id="astra-week" hidden></div>
     <button class="plain" id="show">Show mode</button>
   </div>
 </aside>

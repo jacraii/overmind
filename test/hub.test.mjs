@@ -92,3 +92,26 @@ test('history survives a restart and a damaged file is kept', async () => {
   new Store(dir);
   assert.ok(fs.readdirSync(dir).some((f) => f.includes('damaged')));
 });
+
+test('messages sent in a row are each answered once, and a failed turn does not lose yours', async () => {
+  let fail = false;
+  const claude = fake('claude', async () => { await new Promise((r) => setTimeout(r, 15)); if (fail) throw new Error('offline'); return { text: 'ok' }; });
+  const { hub, project } = setup(claude);
+  for (const text of ['one', 'two', 'three']) hub.send(project.id, 'claude', text);
+  await idle(hub, project);
+  assert.deepEqual(claude.calls.map((c) => c.prompt.match(/User: \w+/g)), [['User: one'], ['User: two'], ['User: three']]);
+  fail = true; hub.send(project.id, 'claude', 'four'); await idle(hub, project);
+  fail = false; hub.send(project.id, 'claude', 'five'); await idle(hub, project);
+  assert.deepEqual(claude.calls.at(-1).prompt.match(/User: \w+/g), ['User: four', 'User: five']);
+});
+
+test('a project waiting for you shows up from another project, and a missing folder is explained', async () => {
+  const claude = fake('claude', async (c) => { await c.requestReview({ type: 'work', title: 'Look', detail: '' }); return { text: 'ok' }; });
+  const { hub, store, project } = setup(claude);
+  hub.send(project.id, 'claude', 'go'); await until(() => hub.pending.size);
+  const other = store.addProject('Other', path.join(os.tmpdir(), 'cc-gone-folder')), view = hub.snapshot();
+  assert.deepEqual(view.projects.map((p) => p.waiting), [true, false]); assert.equal(view.agents[0].status, 'busy');
+  hub.send(other.id, 'claude', 'go'); await idle(hub, other);
+  assert.match(other.rooms.claude.messages.at(-1).text, /folder is missing/);
+  hub.stop(project.id); await idle(hub, project);
+});

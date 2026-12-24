@@ -4,7 +4,7 @@ import * as F from '/forms.js';
 import * as X from '/scenes.js';
 import { COLORS, CORAL, GOLD, TAU, lorenz, lorenzAt, theme } from '/forms.js';
 export { COLORS, CORAL, FORMS, GOLD, STATUS, dayKey, mix, theme } from '/forms.js';
-export const SAYS = { off: 'Not connected', idle: 'Ready', queued: 'Up next', working: 'Working', waiting: 'Waiting for you' };
+export const SAYS = { off: 'Not connected', idle: 'Ready', queued: 'Up next', busy: 'In another project', working: 'Working', waiting: 'Waiting for you' };
 export const still = matchMedia('(prefers-reduced-motion: reduce)');
 export const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n.toLocaleString('en-US'));
 const MONO = '"JetBrains Mono", Consolas, monospace';

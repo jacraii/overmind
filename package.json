@@ -1,6 +1,6 @@
 {
-  "name": "ai-command-center",
-  "version": "0.1.0",
+  "name": "overmind",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "One local screen for all your coding agents: chats, a shared project board, reviews and real usage.",
@@ -20,6 +20,7 @@
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@fontsource/vt323": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@openai/codex": "0.180.0",
     "zod": "^4.0.0"
   }
 }

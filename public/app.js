@@ -4,6 +4,7 @@ import { createDiagrams } from '/diagrams.js';
 const $ = (id) => document.getElementById(id);
 const stage = createStage($('stage'), $('points')), diagrams = createDiagrams();
 let state, room = 'everyone', live = null;
+const streams = new Map(); // replies still being written, so switching chats never loses the start of one
 const drafts = new Map();
 
 function el(tag, props = {}, ...kids) {
@@ -26,7 +27,7 @@ async function post(url, body = {}) {
     if (!res.ok) throw new Error(data.error);
     $('toast').hidden = true;
     return true;
-  } catch (e) { toast(e instanceof TypeError ? 'The app stopped. Open Start Command Center again.' : e.message); return false; }
+  } catch (e) { toast(e instanceof TypeError ? 'The app stopped. Open Start Overmind again.' : e.message); return false; }
 }
 let toastTimer;
 function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($('toast').hidden = true), 6000); }
@@ -63,7 +64,7 @@ function when(key, data, fn) { const sig = JSON.stringify(data); if (drawn[key] 
 function render() {
   const { project, agents, usage } = state;
   const pending = project.reviews.filter((r) => r.status === 'pending');
-  when('projects', [state.projects, project.id], () => $('project').replaceChildren(...state.projects.map((p) => el('option', { value: p.id, textContent: p.name, selected: p.id === project.id, title: p.path }))));
+  when('projects', [state.projects, project.id], () => $('project').replaceChildren(...state.projects.map((p) => el('option', { value: p.id, textContent: p.waiting && p.id !== project.id ? `${p.name} (needs you)` : p.name, selected: p.id === project.id, title: p.path }))));
   when('rooms', [agents, room], drawRooms);
   when('messages', [project.id, room, project.rooms[room]], drawMessages);
   when('reviews', pending, () => drawReviews(pending));
@@ -85,7 +86,7 @@ function render() {
   $('prompt').textContent = `${room === 'everyone' ? 'everyone' : nameOf(room).toLowerCase()} #`;
   $('stop').hidden = !project.turn;
   document.querySelectorAll('[data-go=desk]').forEach((b) => { b.textContent = pending.length ? `Board (${pending.length})` : 'Board'; });
-  document.title = pending.length ? `(${pending.length}) Needs you` : 'AI Command Center';
+  document.title = pending.length ? `(${pending.length}) Needs you` : 'Overmind';
   const box = $('text');
   box.placeholder = room === 'everyone' ? 'message, or @claude' : 'message';
 }
@@ -127,12 +128,13 @@ function drawMessages() {
   const box = $('messages');
   const list = state.project.rooms[room] ?? [];
   live = null;
+  const writing = streams.get(`${state.project.id}:${room}`), going = writing && writing.at === state.project.turn?.startedAt;
   if (!list.length) {
     const a = agent(room), off = a && !a.connected;
     return box.replaceChildren(el('div', { className: 'empty' },
       el('h2', { textContent: off ? `${a.name} isn't connected` : room === 'everyone' ? 'Talk to all your agents here' : `Chat with ${nameOf(room)}` }),
       el('p', { textContent: off ? a.setup : a?.practice ? 'A scripted bot for trying the three review buttons. It isn\'t AI and changes no files.' : 'Every agent reads the project board first, so you never have to repeat what another one did.' }),
-      off && a.id === 'claude' && el('button', { textContent: 'Check again', onclick: async (e) => { e.target.disabled = true; e.target.textContent = 'Checking'; await post('/api/agents/check'); e.target.disabled = false; e.target.textContent = 'Check again'; } })));
+      off && el('button', { textContent: 'Check again', onclick: async (e) => { e.target.disabled = true; e.target.textContent = 'Checking'; await post('/api/agents/check'); e.target.disabled = false; e.target.textContent = 'Check again'; } })));
   }
   box.replaceChildren(...list.map((m) => {
     const used = m.usage && `${count((m.usage.input || 0) + (m.usage.output || 0) + (m.usage.cacheRead || 0) + (m.usage.cacheWrite || 0))} tokens`;
@@ -141,20 +143,26 @@ function drawMessages() {
       el('div', { className: 'who' }, nameOf(m.from), el('time', { textContent: time(m.at) })),
       el('div', { className: 'body' }, format(m.text)), meta && el('div', { className: 'meta', textContent: meta })), m.from);
   }));
+  if (going) showLive(writing);
   box.scrollTop = box.scrollHeight;
 }
 
 function showDelta(d) {
-  if (d.projectId !== state.project.id || d.roomId !== room) return;
+  const key = `${d.projectId}:${d.roomId}`, old = streams.get(key);
+  const writing = old?.at === d.at ? old : { at: d.at, agentId: d.agentId, text: '' };
+  writing.text += d.text;
+  streams.set(key, writing);
+  if (d.projectId === state.project.id && d.roomId === room) showLive(writing);
+}
+function showLive(d) {
   const box = $('messages');
   if (!live?.node.isConnected) {
-    live = { text: '', body: el('div', { className: 'body' }) };
+    live = { body: el('div', { className: 'body' }) };
     live.node = tint(el('article', { className: 'msg' }, el('div', { className: 'who', textContent: nameOf(d.agentId) }), live.body), d.agentId);
     box.append(live.node);
   }
   const follow = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  live.text += d.text;
-  live.body.replaceChildren(format(live.text));
+  live.body.replaceChildren(format(d.text));
   if (follow) box.scrollTop = box.scrollHeight;
 }
 
@@ -226,12 +234,13 @@ function todayTotals() {
   return Object.values(state.usage.days[key] ?? {}).reduce((t, a) => ({ tokens: t.tokens + a.input + a.output + a.cacheRead + a.cacheWrite, turns: t.turns + a.turns }), { tokens: 0, turns: 0 });
 }
 // Once a window has reset, the old reading is wrong, so it stops being used.
-function reading(name) { const w = state.usage.limits.claude?.[name]; return w && (!w.resetsAt || new Date(w.resetsAt) > new Date()) ? w : null; }
+function reading(who, name) { const w = state.usage.limits[who]?.[name]; return w && (!w.resetsAt || new Date(w.resetsAt) > new Date()) ? w : null; }
 function drawUsage() {
-  for (const [id, name, label] of [['limit-day', 'fiveHour', 'Claude 5h'], ['limit-week', 'week', 'Claude week']]) {
-    const w = reading(name), bar = el('i');
+  for (const [id, who, name, label] of [['limit-day', 'claude', 'fiveHour', 'Claude 5h'], ['limit-week', 'claude', 'week', 'Claude week'], ['astra-day', 'astra', 'fiveHour', 'Astra 5h'], ['astra-week', 'astra', 'week', 'Astra week']]) {
+    $(id).hidden = who === 'astra' && !agent('astra')?.connected && !state.usage.limits.astra;
+    const w = reading(who, name), bar = el('i');
     bar.style.width = `${Math.min(100, w?.percent ?? 0)}%`;
-    $(id).title = w?.resetsAt ? `Resets ${new Date(w.resetsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Shows after Claude replies';
+    $(id).title = w?.resetsAt ? `Resets ${new Date(w.resetsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : `Shows after ${nameOf(who)} replies`;
     $(id).replaceChildren(el('span', { textContent: label }), el('u', {}, bar), el('b', { textContent: w ? `${Math.round(w.percent)}%` : '?' }));
   }
   const t = todayTotals();
@@ -263,7 +272,7 @@ function announce(pending) {
 const flip = (id, on) => $(id).setAttribute('aria-checked', on);
 $('sound').onclick = () => {
   sound = !sound; flip('sound', sound);
-  if (sound) { audio ??= new AudioContext(); audio.resume(); beep(440, 660, 880); say('Command center online.'); } else window.speechSynthesis?.cancel();
+  if (sound) { audio ??= new AudioContext(); audio.resume(); beep(440, 660, 880); say('Overmind online.'); } else window.speechSynthesis?.cancel();
 };
 let cycle = false, cycled = 0, cuts = false;
 for (const id of ['labels', 'spin']) { flip(id, true); $(id).onclick = () => { stage.options[id] = !stage.options[id]; flip(id, stage.options[id]); stage.refresh(); }; }
@@ -334,5 +343,5 @@ events.onmessage = (e) => {
   const d = JSON.parse(e.data);
   if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) boot(); } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
 };
-events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Command Center again.'), 3000); };
+events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Overmind again.'), 3000); };
 setInterval(() => state && render(), 60_000);

@@ -85,6 +85,7 @@ export function createServer(hub, { port }) {
       if ((origin && !own().some((h) => origin === `http://${h}`)) || !req.headers['content-type']?.startsWith('application/json'))
         return send(403, { error: 'Another website tried to use this app, so it was blocked.' });
       let body = '';
+      req.setEncoding('utf8'); // keeps emoji whole when a message arrives in pieces
       for await (const chunk of req) { body += chunk; if (body.length > 300_000) return send(413, { error: 'That is too much to send at once.' }); }
       await action(JSON.parse(body || '{}'));
       send(200, { ok: true });
@@ -97,7 +98,7 @@ export function createServer(hub, { port }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const PORT = Number(process.env.PORT) || 4777;
-  const store = new Store(process.env.COMMAND_CENTER_DATA || path.join(ROOT, 'data'));
+  const store = new Store(process.env.OVERMIND_DATA || path.join(ROOT, 'data'));
   if (!Object.keys(store.state.projects).length) {
     const playground = path.join(ROOT, 'playground');
     fs.mkdirSync(playground, { recursive: true });
@@ -109,8 +110,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const open = () => { if (process.argv.includes('--open')) execFile(process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [url], () => {}); };
   const server = createServer(hub, { port: () => PORT });
   server.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.log(`Already running at ${url}`); open(); } else throw e; });
-  server.listen(PORT, '127.0.0.1', () => { console.log(`AI Command Center is running at ${url}\nKeep this window open. Close it to stop.`); open(); });
-  findRepo(ROOT).then((repo) => { const duet = new Duet(hub, { repo }); hub.changed(); return duet.start(); });
-  Promise.all(agents.map((a) => a.refresh())).then(() => hub.changed());
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log(`Overmind is running at ${url}\nKeep this window open. Close it to stop.`); open();
+    // Only the copy that got the port does any work, so opening the app twice can't mix up saved chats.
+    findRepo(ROOT).then((repo) => { const duet = new Duet(hub, { repo }); hub.changed(); return duet.start(); });
+    Promise.all(agents.map((a) => a.refresh())).then(() => hub.changed());
+  });
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { for (const id of hub.running.keys()) hub.stop(id); store.flush(); process.exit(0); });
 }

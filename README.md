@@ -1,14 +1,14 @@
-# AI Command Center
+# Overmind
 
 One screen for talking to your coding agents, watching them work and deciding what they're allowed to do.
 
-![The command center with the practice bot waiting for a review](docs/screenshot.jpg)
+![Overmind with the practice bot waiting for a review](docs/screenshot.jpg)
 
 ## What it does
 
-- **Group chat and solo chats.** Message everyone, one agent, or use `@claude`.
+- **Group chat and solo chats.** Message everyone, one agent, or use `@claude` or `@astra`.
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
-- **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you.
+- **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you. Astra's commands always wait, even look-only ones.
 - **Mindview.** Up to 170,000 dots that turn into 35 scenes, from a brain to a city, a galaxy, a storm at sea and fish that become birds. Each scene gives the screen its own color. Click the picture or a scene button to change it. The names in Swarm, Wires, Words, Network, Files, Days and Duet come from your real project, and City has one lit tower per file (the first 150). Everything else, such as the small robots in Swarm, is decoration.
 - **Duet link.** Give Claude Duet a task from anywhere. Duet opens a GitHub issue whose title starts with `Duet:`, it shows up on the board here, and you press Start and pick an agent. Progress and results go back to the issue. Off until you turn it on. It needs the [GitHub CLI](https://cli.github.com) signed in and a private repo, and only takes tasks from the repo's owner or an app they installed. Tested with a hand-made issue, not yet with Duet itself.
 - **Live diagrams.** Agents, the board, a map of your project's files, every review and how you answered, tokens per day, your computer's processor and memory, how long replies took, and the messages you sent.
@@ -26,20 +26,22 @@ One screen for talking to your coding agents, watching them work and deciding wh
 | Agent | Status |
 | --- | --- |
 | Claude | Built with Anthropic's Claude Agent SDK. Tested with a stand-in, not yet with a signed-in account. |
-| Astra (Codex) | Shows in the app but isn't connected yet. |
+| Astra (Codex) | Built with OpenAI's Codex app-server. The tests run the real Codex program against a pretend AI, not yet with a signed-in account. |
 | Practice bot | Works. It is scripted, not AI, and changes no files. |
 
 ## Start it
 
 You need [Node.js](https://nodejs.org) 22 or newer.
 
-**Windows:** double-click `Start Command Center.cmd`. The first start downloads what it needs.
+**Windows:** double-click `Start Overmind.cmd`. The first start downloads what it needs.
 
 **Anything else:** run `npm install`, then `npm start`.
 
 To connect Claude, double-click `Sign in to Claude.cmd` (or run `npm run signin`) and follow Anthropic's own sign-in page. This app never sees your password. Then press **Check again** in the Claude chat.
 
-Claude's work here counts toward your normal Claude plan limits. API keys are removed before Claude starts, so this app can't run up an API bill.
+To connect Astra, double-click `Sign in to Astra.cmd` (or run `npm run signin astra`) and follow OpenAI's own sign-in page. Overmind keeps this sign-in in its own `data/codex` folder, so it never uses another Codex login on the same computer.
+
+Work here counts toward your normal Claude and ChatGPT plan limits. A message to Everyone goes to every connected agent, so it uses both. API keys are removed before an agent starts, so this app can't run up an API bill.
 
 ## Privacy
 
