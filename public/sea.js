@@ -7,6 +7,36 @@ const plan = (x, y, z = 0) => [(x - 297) / U, (327 - y) / U, z];
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, lerp = (a, b, t) => add(a, sub(b, a), t);
 export const MAT = { sail: 0, wood: 1, hull: 2, stars: 3, pennant: 4, blue: 5, rope: 6, lamp: 7, deck: 8, gull: 9, furled: 10 };
 
+// The little things you only see up close: pulleys, mast hoops, rigging boards, anchor, ship's boat, wheel, stern windows, carved bow, barrels and more crew
+function fittings({ pole, rope, box, sheet, rib, rail, floor, main, fore }) {
+  const block = (p, r = 0.0046) => { pole(add(p, [0, r, 0]), p, r * 0.45, r, MAT.wood, 7); pole(p, add(p, [0, -r, 0]), r, r * 0.45, MAT.wood, 7); };
+  for (const p of [[189, 195.5, -0.09], [248, 189.5, 0.08], [178, 240.5, -0.1], [252, 222.5, 0.1], [246, 192.5, -0.1], [314, 182.5, 0.1], [239, 232.5, -0.12], [345, 212.5, 0.13], [157, 315, 0.032], [351, 304, 0.032], [313, 307, 0.032], [412, 286, 0.004], [396, 291.5, 0.008], [307, 221, 0.004], [218, 219, 0.014], [283, 215, 0.014]]) block(plan(...p));
+  // Hoops that hold the big sails to the masts
+  for (const [m, y0, y1] of [[main, 230, 298], [fore, 226, 303]]) for (let i = 0; i < 11; i++) { const y = y0 + ((y1 - y0) * i) / 10; for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU, b = ((k + 1) / 10) * TAU, c = m(y); pole([c[0] + Math.cos(a) * 0.0135, c[1], c[2] + Math.sin(a) * 0.0135], [c[0] + Math.cos(b) * 0.0135, c[1], c[2] + Math.sin(b) * 0.0135], 0.0012, 0.0012, MAT.rope, 3); } }
+  // Boards on the hull where the mast ropes are made fast, with their round blocks and iron straps
+  for (const X of [229, 294]) for (const side of [1, -1]) for (let k = 0; k < 6; k++) { const p = rib((X + k * 4.4 - 173) / 180, 0.07, side), q = [p[0], p[1], p[2] + side * 0.007]; if (!k) { const e = rib((X + 22 - 173) / 180, 0.07, side); pole(q, [e[0], e[1], e[2] + side * 0.007], 0.0028, 0.0028, MAT.wood, 6); } pole(add(q, [0, 0.002, 0]), add(q, [0, 0.009, 0]), 0.0026, 0.0026, MAT.wood, 6); rope(add(q, [0, 0.009, 0]), add(q, [0, 0.021, -side * 0.002])); pole(add(q, [0, 0.021, -side * 0.002]), add(q, [0, 0.027, -side * 0.002]), 0.0024, 0.0024, MAT.wood, 6); const low = rib((X + k * 4.4 - 173) / 180, 0.3, side); rope(q, [low[0], low[1], low[2] + side * 0.002], 0, 0.0009); }
+  // Raised strips along the hull
+  for (const side of [1, -1]) for (const v of [0.05, 0.27]) for (let i = 0; i < 40; i++) { const a = rib(i / 40, v, side), b = rib((i + 1) / 40, v, side); pole([a[0], a[1], a[2] + side * 0.0012], [b[0], b[1], b[2] + side * 0.0012], 0.0019, 0.0019, MAT.wood, 4); }
+  // Anchor on its beam at the bow
+  for (const side of [1, -1]) { const b = rib(0.9, 0, side), h = [b[0] + 0.004, b[1] + 0.006, b[2] + side * 0.03]; pole([b[0], b[1] + 0.006, 0], h, 0.0042, 0.0036); rope(h, add(h, [0, -0.018, 0])); const t = add(h, [0, -0.018, 0]), f = add(t, [-0.004, -0.052, 0]); pole(t, f, 0.0025, 0.003, MAT.rope, 6); pole(add(t, [-0.013, -0.005, 0]), add(t, [0.013, -0.005, 0]), 0.0022, 0.0022, MAT.wood, 5); let p = add(f, [-0.021, 0.015, 0]); for (let i = 1; i <= 8; i++) { const w = -1 + i / 4, q = add(f, [w * 0.021, w * w * 0.015, 0]); pole(p, q, 0.0022, 0.0022, MAT.rope, 5); p = q; } }
+  // Carved bow piece, and the chain that holds the bowsprit down
+  const stem = rib(1, 0.1, 1); let c = [stem[0], stem[1], 0]; for (let i = 1; i <= 9; i++) { const q = [stem[0] + i * 0.0062, stem[1] + 0.012 * Math.sin(i * 0.36) + i * 0.0026, 0]; pole(c, q, 0.0075 - i * 0.0006, 0.007 - i * 0.0006, i > 6 ? MAT.lamp : MAT.wood, 6); c = q; }
+  // The ship's boat hanging behind the stern
+  const at = rib(0, 0, 1), sx = at[0] - 0.03, sy = at[1] + 0.004; for (const z of [-0.05, 0.05]) { pole([at[0] + 0.02, at[1], z], [sx, sy + 0.03, z], 0.0026, 0.002, MAT.wood, 5); rope([sx, sy + 0.03, z], [sx, sy + 0.002, z]); }
+  sheet((u, v) => { const a = v * Math.PI, w = Math.max(0.02, Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, u)))) ** 0.6; return [sx + Math.cos(a) * 0.017 * w, sy - Math.sin(a) * 0.019 * w + (2 * u - 1) ** 2 * 0.006, (u - 0.5) * 0.14]; }, 16, 8, MAT.furled);
+  // Stern windows
+  for (const z of [-0.036, -0.012, 0.012, 0.036]) { const p = rib(0, 0.3, 1); box([p[0] - 0.0015, p[1], z], [0.002, 0.007, 0.0072], MAT.wood); box([p[0] - 0.003, p[1], z], [0.0014, 0.0052, 0.0052], MAT.lamp); }
+  // Steering wheel, skylight, barrels, coils of rope, pump, stove pipe
+  const wheel = [plan(188, 0)[0], floor(188) + 0.026, 0]; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, b = ((i + 1) / 12) * TAU, on = (t, r) => add(wheel, [0, Math.sin(t) * r, Math.cos(t) * r]); pole(on(a, 0.014), on(b, 0.014), 0.0015, 0.0015, MAT.wood, 4); if (i % 2) pole(wheel, on(a, 0.019), 0.0009, 0.0009, MAT.wood, 4); }
+  for (const [x, z] of [[246, 0.05], [250, 0.056], [248, -0.05], [312, 0.05], [316, 0.045], [283, -0.05]]) { const p = [plan(x, 0)[0], floor(x), z]; pole(p, add(p, [0, 0.009, 0]), 0.0062, 0.0074, MAT.wood, 9); pole(add(p, [0, 0.009, 0]), add(p, [0, 0.018, 0]), 0.0074, 0.0062, MAT.wood, 9); }
+  { const p = [plan(326, 0)[0], floor(326) + 0.02, 0.012]; pole(p, add(p, [0, 0.028, 0]), 0.0032, 0.0032, MAT.rope, 7); pole(add(p, [0, 0.028, 0]), add(p, [0.012, 0.031, 0]), 0.0036, 0.004, MAT.rope, 7); }
+  // Crew: legs, coat, arms, head and hat. One is climbing.
+  const thin = pole; { const big = 1.45, from = (o, p) => o.map((v, i) => v + (p[i] - v) * big); pole = (a, b, ...r) => { const [r0, r1, ...rest] = r; thin(from(foot, a), from(foot, b), r0 * big, r1 * big, ...rest); }; }
+  let foot = [0, 0, 0]; const man = (p, lean = 0, reach = 0) => { foot = p; const hip = add(p, [0, 0.011, 0]), neck = add(p, [lean, 0.0235, 0]); for (const s of [1, -1]) { pole(add(p, [s * 0.0022, 0, 0]), hip, 0.0013, 0.0017, MAT.rope, 5); pole(add(neck, [0, -0.002, s * 0.003]), add(neck, [0.007, reach ? 0.008 : -0.008, s * 0.004]), 0.0011, 0.0009, MAT.rope, 4); } pole(hip, neck, 0.0026, 0.0032, MAT.rope, 6); pole(neck, add(neck, [0, 0.0055, 0]), 0.0018, 0.0021, MAT.furled, 6); pole(add(neck, [0, 0.0048, 0]), add(neck, [0, 0.0058, 0]), 0.0037, 0.0034, MAT.wood, 7); pole(add(neck, [0, 0.0058, 0]), add(neck, [0, 0.0083, 0]), 0.0021, 0.0018, MAT.wood, 6); };
+  for (const [x, z, l, up] of [[185, 0.02, 0.001, 0], [199, 0.056, 0, 0], [226, 0.056, 0.003, 1], [236, -0.03, 0, 0], [271, 0.06, 0.002, 0], [279, 0.056, -0.002, 1], [297, 0.045, 0.002, 1], [306, 0.05, 0, 0], [334, 0.024, 0.002, 0], [341, 0.012, 0.003, 0]]) man([plan(x, 0)[0], floor(x), z], l, up);
+  man(add(fore(206), [0.006, -0.002, 0.024]), 0.002, 1);
+}
+
 let built = null;
 /** Triangles, 10 numbers per corner: place, direction it faces, position on the cloth, material, and how far it may move in the wind. */
 export function shipMesh() {
@@ -22,35 +52,35 @@ export function shipMesh() {
     const dir = unit(sub(b, a)), side = unit(cross(dir, Math.abs(dir[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), up = cross(side, dir), ring = (i) => { const t = (i / sides) * TAU, c = Math.cos(t), s = Math.sin(t); return side.map((v, k) => v * c + up[k] * s); };
     for (let i = 0; i < sides; i++) { const m = ring(i), n = ring(i + 1), q = [[add(a, m, r0), m, i / sides, 0], [add(b, m, r1), m, i / sides, 1], [add(a, n, r0), n, (i + 1) / sides, 0], [add(b, n, r1), n, (i + 1) / sides, 1]]; for (const k of [0, 1, 2, 2, 1, 3]) corner(...q[k], mat, 0); }
   };
-  const rope = (a, b, sag = 0, r = 0.0019) => { const n = sag ? 8 : 1; let p = a; for (let i = 1; i <= n; i++) { const t = i / n, q = lerp(a, b, t); q[1] -= Math.sin(t * Math.PI) * sag; pole(p, q, r, r, MAT.rope, 3); p = q; } };
+  const rope = (a, b, sag = 0, r = 0.0012) => { const n = sag ? 8 : 1; let p = a; for (let i = 1; i <= n; i++) { const t = i / n, q = lerp(a, b, t); q[1] -= Math.sin(t * Math.PI) * sag; pole(p, q, r, r, MAT.rope, 3); p = q; } };
   const box = ([x, y, z], [w, h, d], mat) => { for (const [n, a, b] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]]]) for (const s of [1, -1]) { const S = [w, h, d], c = [x, y, z].map((v, k) => v + n[k] * s * S[k]), P = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => c.map((v, k) => v + (a[k] * i + b[k] * j) * S[k])); for (const k of [0, 1, 2, 2, 1, 3]) corner(P[k], n.map((v) => v * s), k % 2, k >> 1, mat, 0); } };
 
   // Sails: four corners, how far they belly toward us, and how the cut edges curve
-  const sail = ([a, b, c, d], belly, { arch = 0, lee = 0, slack = 0.45 } = {}) => {
+  const sail = ([a, b, c, d], belly, { arch = 0, lee = 0, slack = 0.45, kind = 0 } = {}) => {
     const A = plan(...a), B = plan(...b), C = plan(...c), D = plan(...d);
     sheet((u, v) => {
       const p = lerp(lerp(A, B, u), lerp(D, C, u), v), across = Math.sin(Math.PI * Math.min(1, Math.max(0, u))) ** 0.75, down = Math.sin(Math.PI * Math.min(1, Math.max(0, v)) ** 0.8) * 0.8 + 0.2 * v * (1 - v) * 4, puff = across * down;
       return [p[0] + puff * belly * 0.32 + Math.sin(Math.PI * v) * lee * u, p[1] + across * v ** 3 * arch - puff * belly * 0.06 - across * (1 - v) ** 4 * 0.012, p[2] + puff * belly + across * v ** 2 * belly * 0.18];
-    }, 30, 26, MAT.sail, (u, v) => Math.sin(Math.PI * u) * Math.sin(Math.PI * v) * slack + (1 - Math.abs(2 * u - 1)) * v ** 4 * 0.5);
+    }, 40, 34, MAT.sail + kind * 0.1, (u, v) => Math.sin(Math.PI * u) * Math.sin(Math.PI * v) * slack + (1 - Math.abs(2 * u - 1)) * v ** 4 * 0.5);
   };
   const main = (y, z = 0) => plan(195 + ((y - 128) / 172) * 46, y, z), fore = (y, z = 0) => plan(260 + ((y - 130) / 175) * 47, y, z);
   // Lower mast, then a thinner topmast joined just above the crosstrees
-  for (const [m, low, join, top] of [[main, 322, 214, 124], [fore, 322, 210, 126]]) { pole(m(low), m(join - 6), 0.0125, 0.0095); pole(m(join + 8, 0.006), m(top, 0.004), 0.0074, 0.0028); box(m(join), [0.026, 0.0035, 0.034], MAT.wood); pole(m(join - 6, -0.04), m(join - 6, 0.04), 0.0028); }
+  for (const [m, low, join, top] of [[main, 322, 214, 124], [fore, 322, 210, 126]]) { pole(m(low), m(join - 6), 0.0105, 0.008); pole(m(join + 8, 0.006), m(top, 0.004), 0.0058, 0.0022); box(m(join), [0.026, 0.0035, 0.034], MAT.wood); pole(m(join - 6, -0.04), m(join - 6, 0.04), 0.0028); }
 
-  sail([[193, 193, -0.07], [243, 189, 0.06], [247, 222, 0.08], [183, 237, -0.09]], 0.13, { arch: 0.03 });
+  sail([[193, 193, -0.07], [243, 189, 0.06], [247, 222, 0.08], [183, 237, -0.09]], 0.13, { arch: 0.03, kind: 1 });
   sail([[186, 239, 0.012], [221, 227, 0.012], [241, 300, 0.012], [157, 315, 0.03]], 0.15, { lee: 0.02 });
-  sail([[251, 190, -0.08], [308, 182, 0.08], [337, 213, 0.11], [245, 229, -0.1]], 0.17, { arch: 0.035 });
+  sail([[251, 190, -0.08], [308, 182, 0.08], [337, 213, 0.11], [245, 229, -0.1]], 0.17, { arch: 0.035, kind: 1 });
   sail([[249, 229, 0.015], [286, 221, 0.015], [306, 306, 0.015], [238, 313, 0.04]], 0.17, { lee: 0.02 });
-  sail([[289, 222, 0.004], [293, 221, 0.004], [347, 301, 0.004], [313, 307, 0.03]], 0.1);
-  sail([[303, 222, 0.002], [307, 221, 0.002], [412, 286, 0.002], [351, 304, 0.03]], 0.125);
+  sail([[289, 222, 0.004], [293, 221, 0.004], [347, 301, 0.004], [313, 307, 0.03]], 0.1, { kind: 2 });
+  sail([[303, 222, 0.002], [307, 221, 0.002], [412, 286, 0.002], [351, 304, 0.03]], 0.125, { kind: 3 });
 
   // Yards, gaffs and booms
-  for (const [a, b, r] of [[[189, 194, -0.09], [248, 188, 0.08], 0.0048], [[178, 239, -0.1], [252, 221, 0.1], 0.0058], [[246, 191, -0.1], [314, 181, 0.1], 0.0052], [[239, 231, -0.12], [345, 211, 0.13], 0.0062], [[152, 317, 0.03], [242, 303, 0.012], 0.0062], [[234, 315, 0.04], [308, 308, 0.014], 0.0052], [[176, 233, 0.01], [224, 222, 0.012], 0.0046]]) { const p = plan(...a), q = plan(...b), m = lerp(p, q, 0.5); pole(p, m, r * 0.55, r); pole(m, q, r, r * 0.55); }
+  for (const [a, b, r] of [[[189, 194, -0.09], [248, 188, 0.08], 0.0048], [[178, 239, -0.1], [252, 221, 0.1], 0.0058], [[246, 191, -0.1], [314, 181, 0.1], 0.0052], [[239, 231, -0.12], [345, 211, 0.13], 0.0062], [[152, 317, 0.03], [242, 303, 0.012], 0.0062], [[234, 315, 0.04], [308, 308, 0.014], 0.0052], [[176, 233, 0.01], [224, 222, 0.012], 0.0046]]) { const p = plan(...a), q = plan(...b), m = lerp(p, q, 0.5); pole(p, m, r * 0.42, r * 0.8); pole(m, q, r * 0.8, r * 0.42); }
   pole(plan(338, 312), plan(396, 291.5), 0.0105, 0.008); pole(plan(388, 293.5, 0.005), plan(443, 275, 0.005), 0.0066, 0.0032);
   // The rolled-up top sails, tied to their yards
   for (const [m, x0, x1, y0, y1] of [[main, 190, 226, 167, 172], [fore, 253, 291, 167, 174]]) {
     const a = plan(x0, y0, -0.045), b = plan(x1, y1, 0.05); pole(add(a, sub(b, a), -0.05), add(b, sub(b, a), 0.05), 0.004);
-    sheet((u, v) => { const t = v * TAU, lump = 0.55 + 0.45 * Math.abs(Math.sin(u * Math.PI * 4.5 + 0.4)), r = (0.007 + 0.021 * Math.sin(Math.PI * Math.min(1, Math.max(0, u))) ** 0.6 * lump) * (1 + 0.12 * Math.sin(t * 3 + u * 19)); const p = lerp(a, b, u); return [p[0] - Math.cos(t) * r * 0.25, p[1] - 0.012 + Math.sin(t) * r, p[2] + Math.cos(t) * r]; }, 44, 14, MAT.furled);
+    sheet((u, v) => { const t = v * TAU, lump = 0.62 * Math.exp(-(((u - 0.33) / 0.2) ** 2)) + Math.exp(-(((u - 0.73) / 0.16) ** 2)), r = (0.0035 + 0.027 * lump) * (1 + 0.1 * Math.sin(t * 3 + u * 19) + 0.05 * Math.sin(t * 7 - u * 40)) * (1 - 0.8 * u ** 14); const p = lerp(a, b, u); return [p[0] - Math.cos(t) * r * 0.25, p[1] - 0.012 + Math.sin(t) * r, p[2] + Math.cos(t) * r]; }, 60, 18, MAT.furled);
   }
 
   // Hull: ribs from stern to bow, each running from the rail down to below the water
@@ -62,8 +92,10 @@ export function shipMesh() {
   for (const side of [1, -1]) for (let i = 0; i < 44; i++) { const p = rib(i / 44, 0, side), q = rib((i + 1) / 44, 0, side); pole(add(p, [0, 0.016, 0]), add(q, [0, 0.016, 0]), 0.0024, 0.0024, MAT.wood, 5); pole(p, add(p, [0, 0.016, 0]), 0.0013, 0.0013, MAT.wood, 4); }
   // Deck: cabins, hatch, wheel, boat, crew, lamps
   const floor = (x) => rail((x - 173) / 180) - 0.012; for (const [x, w, h, d] of [[205, 0.05, 0.016, 0.034], [262, 0.036, 0.011, 0.03], [322, 0.02, 0.012, 0.024]]) { const p = plan(x, 0); box([p[0], floor(x) + h, 0], [w, h, d], MAT.wood); box([p[0], floor(x) + h * 2, 0], [w * 1.08, 0.002, d * 1.1], MAT.deck); }
-  for (const [x, z] of [[184, 0.02], [228, 0.05], [236, -0.03], [277, 0.055], [296, 0.04], [334, 0.02], [340, -0.01]]) { const p = [plan(x, 0)[0], floor(x), z]; pole(p, add(p, [0.001, 0.02, 0]), 0.0042, 0.0034, MAT.rope, 6); pole(add(p, [0.001, 0.0205, 0]), add(p, [0.001, 0.027, 0]), 0.0026, 0.0026, MAT.furled, 6); }
-  for (const [x, y, z] of [[173, 309, 0.05], [173, 309, -0.05], [345, 300, 0.01]]) { const p = plan(x, y, z); pole(add(p, [0, -0.02, 0]), p, 0.0016); pole(p, add(p, [0, 0.013, 0]), 0.0055, 0.0045, MAT.lamp, 7); }
+  for (const [x, y, z] of [[173, 309, 0.05], [173, 309, -0.05]]) { const p = plan(x, y, z); pole(add(p, [0, -0.02, 0]), p, 0.0016); pole(p, add(p, [0, 0.01, 0]), 0.0036, 0.003, MAT.lamp, 7); pole(add(p, [0, 0.01, 0]), add(p, [0, 0.014, 0]), 0.0042, 0.0006, MAT.wood, 7); }
+
+  // Small fittings
+  fittings({ pole, rope, box, sheet, rib, rail, floor, main, fore });
 
   // Standing rigging: shrouds with rope ladders on the far side (the full sails hide the near ones), stays fore and aft, and the lines that work the sails
   for (const [m, x] of [[main, 236], [fore, 301]]) for (const side of [-1]) {
@@ -93,7 +125,7 @@ float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a *
 // Rounded heaps, for clouds
 float cells(vec2 p) { vec2 i = floor(p), f = fract(p); float d = 1.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = vec2(hash(i + g), hash(i + g + 7.7)); d = min(d, length(g + o - f)); } return 1. - d; }
 float heap(vec2 p) { p += (vec2(noise(p * 1.7), noise(p * 1.7 + 5.)) - .5) * .5; return cells(p) * .55 + cells(p * 2.1 + 3.) * .28 + cells(p * 4.3) * .17; }
-const vec3 SUN = vec3(${SUN.map((v) => (v / Math.hypot(...SUN)).toFixed(4))}), WARM = vec3(1.12, .93, .72), HORIZON = vec3(.36, .38, .455);
+const vec3 SUN = vec3(${SUN.map((v) => (v / Math.hypot(...SUN)).toFixed(4))}), WARM = vec3(1.02, .90, .76), HORIZON = vec3(.315, .358, .425);
 `;
 // Shared camera: the same one the dots use, so they land exactly on the ship. w carries distance.
 const CAMERA = `uniform vec2 o, R; uniform vec4 rot; uniform float S, k, t, storm, fade;
@@ -103,18 +135,22 @@ vec4 place(vec3 p) {
 }
 vec3 eye() { float Z = rot.z / k; return vec3(Z * rot.y, rot.w / k, Z * rot.x); }
 `;
-// A film-like finish, slightly darker at the edges, with the faint weave of a canvas
+// Slightly darker at the edges, with the faint brush grain of a painting
 const FINISH = `
-vec3 finish(vec3 c) { c = clamp(c, 0., 1.); vec2 q = gl_FragCoord.xy / (R * D) - .5; c *= 1. - dot(q, q) * .5; c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.12); c = c * c * (3. - 2. * c) * .35 + c * .65; return (c + (hash(gl_FragCoord.xy) - .5) * .022) * fade; }
+vec3 finish(vec3 c) { c = clamp(c, 0., 1.); vec2 q = gl_FragCoord.xy / (R * D) - .5; c *= 1.03 - dot(q, q) * .26; vec2 w = gl_FragCoord.xy / D; c *= .985 + .03 * noise(w * vec2(.9, .22)) * noise(w * vec2(.2, .8)) * 2.; return (c + (hash(gl_FragCoord.xy) - .5) * .014) * fade; }
 `;
 const WAVES = `
+uniform vec4 fleet[6];
 // Rolling swell with narrow crests. Gives height, and the slope in x and z.
 vec3 wave(vec2 p, vec2 dir, float len, float high, float speed, float sharp) { float f = 6.2832 / len, a = dot(dir, p) * f + t * speed, s = sin(a) * .5 + .5, q = pow(s, sharp); return vec3(high * (2. * q - .72), high * sharp * pow(max(s, .0001), sharp - 1.) * cos(a) * f * dir); }
-uniform vec4 fleet[6];
+float peaks(vec2 p) { float s = 0., a = .55; for (int i = 0; i < 4; i++) { float n = 1. - abs(2. * noise(p) - 1.); s += a * n * n; p = mat2(1.7, 1.1, -1.1, 1.7) * p + 3.1; a *= .48; } return s; }
+vec2 wavelet(vec2 p) { return p * vec2(2.9, 3.5) + vec2(t * .34, t * .16) + (vec2(noise(p * 1.7), noise(p * 1.7 + 8.)) - .5) * 1.1; }
+float quiet(vec2 p) { vec2 d = p - fleet[0].xy - vec2(-.18, .1); return 1. - .75 * exp(-dot(d * vec2(1.1, 2.6), d * vec2(1.1, 2.6))); }
+float tall(float away) { return (1. + .95 * smoothstep(4.5, 10., away)) * smoothstep(70., 16., away); }
 vec3 swell(vec2 p) {
   float calm = 1.; for (int i = 0; i < 6; i++) if (fleet[i].z > 0.) { vec2 d = (p - fleet[i].xy) / fleet[i].z - vec2(-.18, .12); calm *= 1. - .74 * exp(-dot(d * vec2(1.15, 1.9), d * vec2(1.15, 1.9))); }
   p += vec2(noise(p * .7) - .5, noise(p * .7 + 9.) - .5) * .55;
-  return calm * (wave(p, vec2(.94, .34), 1.42, .031, 1.15, 2.1) + wave(p, vec2(.62, -.78), .93, .027, -1.4, 2.4) + wave(p, vec2(-.33, .94), .81, .02, 1.7, 2.2) + wave(p, vec2(.99, -.12), .52, .016, 2.1, 2.6) + wave(p, vec2(.5, .86), .37, .0105, -2.6, 2.6)) * storm;
+  return calm * (wave(p, vec2(.94, .34), 1.62, .034, 1.05, 2.5) + wave(p, vec2(.62, -.78), 1.04, .027, -1.3, 2.7) + wave(p, vec2(-.33, .94), .83, .017, 1.6, 2.4) + wave(p, vec2(.99, -.12), .52, .015, 2.1, 2.9) + wave(p, vec2(.5, .86), .36, .0095, -2.6, 2.9) + wave(p, vec2(.86, -.5), .21, .0042, 3.3, 2.6)) * storm;
 }
 `;
 const SHIP_VERT = `${NOISE}${CAMERA}
@@ -131,7 +167,7 @@ void main() {
     float h = -a; q = vec3(q.x * cos(h) - q.z * sin(h), q.y, q.x * sin(h) + q.z * cos(h)) + c; v = vec3(0., 1., 0.);
   } else {
     float r = sin(t * .9 + phase) * .04, c = cos(r), s = sin(r);
-    q = vec3(q.x * c - q.y * s, q.x * s + q.y * c + sin(t * 1.3 + phase) * .014 + .022, q.z); v = vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
+    q = vec3(q.x * c - q.y * s, q.x * s + q.y * c + sin(t * 1.3 + phase) * .012 - .002, q.z); v = vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
   }
   P = q * ship.z + vec3(ship.x, ${SEA}, ship.y); N = v; gl_Position = place(P); far = gl_Position.w;
 }`;
@@ -139,7 +175,7 @@ const SHIP_FRAG = `${NOISE}uniform vec2 R; uniform float D, fade, haze, t; unifo
 varying vec3 N, L, P; varying vec3 uv; varying float far;${FINISH}
 float lit(vec3 p, float bias) { vec3 q = (light * vec4(p, 1.)).xyz * .5 + .5; float s = 0.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec4 c = texture2D(shade, q.xy + vec2(i, j) * .0014); s += step(q.z - bias, dot(c, vec4(1., 1. / 255., 1. / 65025., 0.))); } return s / 9.; }
 void main() {
-  float mat = floor(uv.z + .5); vec3 V = normalize(at - P), n = normalize(N); if (dot(n, V) < 0.) n = -n;
+  float mat = floor(uv.z + .5), stainy = fbm(uv.xy * vec2(3.4, 2.2) + L.xy * 2.); vec3 V = normalize(at - P), n = normalize(N); if (dot(n, V) < 0.) n = -n;
   vec3 base; float shine = 0., thin = 0., glow = 0.;
   if (mat < .5) {
     // Cloth: sewn panels, a reef band with its ties, rope around the edge, folds pulled out from the corners, old stains
@@ -147,31 +183,37 @@ void main() {
     float fold = 0.; for (int i = 0; i < 4; i++) { vec2 c = vec2(i == 1 || i == 2 ? 1. : 0., i > 1 ? 1. : 0.), d = uv.xy - c; fold += sin(atan(d.y, d.x) * 34. + noise(d * 5.) * 3.) * exp(-length(d) * 4.2); }
     float stain = fbm(vec2(uv.x * 3.2 + L.x * 3., uv.y * 2.6 + L.x)), weave = noise(uv.xy * vec2(260., 240.));
     n = normalize(n + vec3(fold * .075 + (fract(strip) - .5) * .06, (fbm(uv.xy * vec2(3., 5.) + L.xy * 3.) - .5) * .22, 0.));
-    base = mix(vec3(.86, .81, .73), vec3(1., .965, .89), smoothstep(.25, .7, stain)) * (.96 + .06 * weave) * (1. - seam * .1);
-    base *= 1. - .3 * smoothstep(.016, .004, hem); base *= mix(.78, 1., smoothstep(0., .1, uv.y)) * mix(.84, 1., smoothstep(0., .12, uv.x));
-    for (int i = 0; i < 2; i++) { float b = abs(uv.y - .74 - float(i) * .11); base *= 1. - .14 * smoothstep(.009, .003, b); base *= 1. - .22 * smoothstep(.1, .05, abs(fract(uv.x * 14.) - .5)) * step(b, .02); }
+    base = vec3(1.) * (.965 + .05 * weave) * (1. - seam * .045) * mix(.93, 1.03, smoothstep(.25, .7, stain)); base *= 1. - .16 * smoothstep(.014, .003, hem);
+    for (int i = 0; i < 2; i++) { float b = abs(uv.y - .74 - float(i) * .11); base *= 1. - .07 * smoothstep(.008, .002, b); base *= 1. - .16 * smoothstep(.06, .02, abs(fract(uv.x * 16.) - .5)) * step(b, .016) * step(-.004, uv.y - .74 - float(i) * .11); }
     thin = .5;
-  } else if (mat < 1.5) { base = mix(vec3(.2, .115, .06), vec3(.5, .315, .175), noise(vec2(L.x * 40. + L.y * 14., uv.x * 9.)) * .7 + .15); shine = .3; }
+  } else if (mat < 1.5) { base = mix(vec3(.115, .075, .07), vec3(.33, .215, .165), noise(vec2(L.x * 40. + L.y * 14., uv.x * 9.)) * .7 + .15); shine = .3; }
   else if (mat < 2.5) {
     float up = 1. - uv.y, plank = smoothstep(.12, .0, abs(fract(uv.y * 17.) - .5) - .38), age = fbm(vec2(L.x * 22., L.y * 70.));
-    base = mix(vec3(.026, .026, .032), vec3(.1, .085, .075), age) * (1. - .4 * plank); shine = .85;
-    base = mix(base, mix(vec3(.62, .53, .39), vec3(.93, .86, .7), age), smoothstep(.012, .004, abs(uv.y - .185) - .03) * .92);
-    base = mix(base, vec3(.42, .25, .12), smoothstep(.05, .03, uv.y)); base = mix(base, vec3(.26, .13, .075), smoothstep(.68, .72, uv.y) * .9);
-    float port = step(abs(fract(uv.x * 13.) - .5), .13) * step(abs(uv.y - .185), .034) * step(.12, uv.x) * step(uv.x, .86); base = mix(base, vec3(.03), port); glow = port * .8;
+    base = mix(vec3(.085, .09, .105), vec3(.20, .195, .195), age) * (1. - .45 * plank) * (1. - .3 * smoothstep(.46, .5, abs(fract(uv.x * 11. + floor(uv.y * 17.) * .37) - .5))); shine = .5;
+    base = mix(base, mix(vec3(.42, .40, .365), vec3(.66, .63, .57), age), smoothstep(.008, .002, abs(uv.y - .185) - .021) * .85); base = mix(base, vec3(.5, .47, .42), smoothstep(.006, .002, abs(uv.y - .085) - .003) * .7);
+    base = mix(base, vec3(.24, .165, .13), smoothstep(.05, .03, uv.y)); base = mix(base, vec3(.25, .16, .125), smoothstep(.68, .72, uv.y) * .9);
+    float port = step(abs(fract(uv.x * 13.) - .5), .1) * step(abs(uv.y - .185), .024) * step(.12, uv.x) * step(uv.x, .86); base = mix(base, vec3(.03), port); glow = port * .3;
   } else if (mat < 3.5) {
-    float stripe = step(.5, fract(uv.y * 6.5)); base = mix(vec3(.93, .9, .84), vec3(.66, .12, .13), stripe);
-    if (uv.x < .43 && uv.y < .54) { vec2 s = fract(vec2(uv.x / .43 * 5., uv.y / .54 * 4.)) - .5; base = mix(vec3(.94), vec3(.1, .17, .4), smoothstep(.16, .24, length(s))); } thin = .5;
-  } else if (mat < 4.5) { base = vec3(.95, .93, .9); base = mix(base, vec3(.55, .62, .74), smoothstep(.35, 1., uv.y) * .55); thin = .6; }
-  else if (mat < 5.5) { base = vec3(.13, .28, .55); thin = .5; } else if (mat < 6.5) base = vec3(.15, .12, .1);
-  else if (mat < 7.5) { base = vec3(.6, .4, .15); glow = 2.4; } else if (mat < 8.5) base = vec3(.43, .32, .21) * (.8 + .3 * noise(vec2(L.x * 9., L.z * 190.)));
-  else if (mat < 9.5) base = vec3(.93, .92, .9); else { base = vec3(.93, .88, .79) * (.72 + .4 * noise(vec2(uv.x * 40., uv.y * 9.))); thin = .15; }
+    float stripe = step(.5, fract(uv.y * 6.5)); base = mix(vec3(.80, .76, .74), vec3(.53, .21, .24), stripe);
+    if (uv.x < .43 && uv.y < .54) { vec2 s = fract(vec2(uv.x / .43 * 5., uv.y / .54 * 4.)) - .5; base = mix(vec3(.74, .74, .77), vec3(.13, .19, .36), smoothstep(.16, .24, length(s))); } thin = .5;
+  } else if (mat < 4.5) { base = vec3(.86, .85, .84); base = mix(base, vec3(.50, .55, .62), smoothstep(.35, 1., uv.y) * .55); thin = .6; }
+  else if (mat < 5.5) { base = vec3(.19, .29, .47); thin = .5; } else if (mat < 6.5) base = vec3(.20, .17, .16);
+  else if (mat < 7.5) { base = vec3(.6, .4, .15); glow = 1.1; } else if (mat < 8.5) base = vec3(.36, .29, .23) * (.8 + .3 * noise(vec2(L.x * 9., L.z * 190.)));
+  else if (mat < 9.5) base = vec3(.93, .92, .9); else { base = vec3(.88, .86, .83) * (.8 + .28 * noise(vec2(uv.x * 26., uv.y * 7.))) * (1. - .35 * smoothstep(.09, .03, abs(fract(uv.x * 7.) - .5))); thin = .15; }
   float face = dot(n, SUN), sun = mat > 8.5 && mat < 9.5 ? 1. : lit(L, mat < .5 ? .03 : .008); if (mat < .5) sun = mix(.5, 1., sun);
+  float kind = floor(uv.z * 10. + .5), cloth = 0.;
+  if (mat < .5) {
+    // Where the painter put the shade: by the mast on the big sails, low and aft on the square ones, behind the next sail on the inner jib
+    float shade = kind < .5 ? smoothstep(.42, 1.12, uv.x * .82 + uv.y * .72) * 1.1 + .3 * smoothstep(.28, .0, uv.x) * smoothstep(.1, .9, uv.y) : kind < 1.5 ? smoothstep(.62, .0, uv.x * .75 + abs(uv.y - .62) * .9) * .85 + .25 * smoothstep(.35, .7, uv.y) * smoothstep(1., .8, uv.y) : kind < 2.5 ? smoothstep(.34, .56, uv.y * .8 + uv.x * .22) * .72 : smoothstep(.5, 1.2, uv.y + (1. - uv.x) * .35) * .32;
+    cloth = clamp(.72 + .8 * (face - .5) + .16 * n.y + .1 * (sun - .75) * 2. - shade * .74 + .3 * smoothstep(.12, .0, uv.y) * step(.5, kind) + (stainy - .47) * .3, 0., 1.);
+  }
   vec3 sky = mix(vec3(.2, .225, .255), vec3(.5, .485, .55), n.y * .5 + .5) + vec3(.2, .11, .05) * max(0., n.x) * .55;
   vec3 c = base * (sky + WARM * .84 * max(face, 0.) * sun + WARM * vec3(1., .82, .6) * thin * max(-face, 0.) * .62 + thin * .05);
+  if (mat < .5) c = base * mix(mix(vec3(.275, .292, .325), vec3(.555, .54, .505), smoothstep(0., .5, cloth)), vec3(.90, .825, .725), smoothstep(.4, .92, cloth));
   c += WARM * shine * pow(max(dot(n, normalize(SUN + V)), 0.), 46.) * .55 * sun + shine * vec3(.3, .3, .37) * pow(1. - max(dot(n, V), 0.), 4.) * .4;
   if (mat > 1.5 && mat < 2.5) c = mix(c, c * .55 + vec3(.05, .07, .08), smoothstep(.035, -.005, L.y + .01 * noise(vec2(L.x * 40., t))));
   c += vec3(1., .62, .25) * glow * (.55 + .08 * sin(t * 9. + L.x * 60.));
-  gl_FragColor = vec4(finish(mix(c, HORIZON + vec3(.05, .03, .0), haze)), 1.);
+  gl_FragColor = vec4(finish(mix(c, HORIZON + vec3(.045, .03, .02), haze)), 1.);
 }`;
 const SHADE_VERT = 'precision highp float; attribute vec3 p; attribute vec4 m; uniform mat4 light; varying float z; void main() { gl_Position = light * vec4(p, 1.); if (m.z > 8.5 && m.z < 9.5) gl_Position = vec4(9.); z = gl_Position.z * .5 + .5; }';
 const SHADE_FRAG = 'precision highp float; varying float z; void main() { vec3 c = fract(z * vec3(1., 255., 65025.)); gl_FragColor = vec4(c - c.yzz * vec3(1. / 255., 1. / 255., 0.), 1.); }';
@@ -181,47 +223,49 @@ const SKY_FRAG = `${NOISE}uniform vec2 o, R; uniform vec4 rot; uniform float S, 
 void main() {
   vec2 q = vec2(gl_FragCoord.x / D - o.x, gl_FragCoord.y / D - (R.y - o.y)) / S; float Z = -q.y * rot.w - rot.z / k, h = q.y * rot.z - rot.w / k, X = q.x;
   vec2 g = vec2(X * rot.x + Z * rot.y, -X * rot.y + Z * rot.x); float e = h / length(g), a = atan(g.x, -g.y);
-  // Bottom to top: blue storm haze, lit cloud, warm grey, then pale violet
-  vec3 c = mix(HORIZON, vec3(.40, .42, .50), smoothstep(0., .04, e)); c = mix(c, vec3(.70, .62, .57), smoothstep(.03, .085, e)); c = mix(c, vec3(.63, .595, .60), smoothstep(.08, .15, e)); c = mix(c, vec3(.56, .53, .61), smoothstep(.13, .24, e));
-  float drift = t * .0012; vec2 v = vec2(a + drift, e);
-  // Soft brushed veil, then big pale clouds at the top of the picture
-  float veil = fbm(v * vec2(5., 17.) + fbm(v * vec2(9., 24.)) * .9); c = mix(c, mix(vec3(.47, .455, .53), vec3(.78, .71, .69), smoothstep(.3, .66, veil)), smoothstep(.05, .13, e) * .42);
-  float high = fbm(v * vec2(8., 15.) + 3.7) + (e - .19) * 3.2; c = mix(c, mix(vec3(.70, .63, .69), vec3(.95, .87, .87), smoothstep(.45, .75, high)), smoothstep(.42, .56, high) * .85);
-  // Heaped clouds along the horizon: round heads, lit from the right, sinking into blue haze
+  // Bottom to top, using colors measured from the reference painting
+  float drift = t * .0011; vec2 v = vec2(a + drift, e); float wob = (fbm(v * vec2(7., 30.)) - .47) * .02, y = e + wob * smoothstep(.0, .05, e);
+  vec3 c = mix(HORIZON, vec3(.345, .375, .432), smoothstep(.0, .035, y)); c = mix(c, vec3(.52, .468, .462), smoothstep(.030, .06, y)); c = mix(c, vec3(.655, .565, .505), smoothstep(.055, .072, y));
+  c = mix(c, vec3(.668, .605, .567), smoothstep(.07, .092, e)); c = mix(c, vec3(.688, .640, .620), smoothstep(.09, .13, e)); c = mix(c, vec3(.732, .714, .702), smoothstep(.13, .19, e)); c = mix(c, vec3(.735, .728, .738), smoothstep(.19, .26, e));
+  // Loose grey brushwork, and big pale clouds coming in at the top
+  float brush = fbm(v * vec2(6., 19.) + fbm(v * vec2(11., 26.)) * 1.1); c *= mix(vec3(1.), mix(vec3(.88, .895, .925), vec3(1.045, 1.03, 1.02), smoothstep(.28, .66, brush)), smoothstep(.09, .16, e));
+  float high = fbm(v * vec2(7., 12.) + 3.7) + (e - .235) * 3.6 + abs(a) * .12, soft = fbm(v * vec2(24., 40.)); c = mix(c, mix(vec3(.76, .715, .75), vec3(.93, .895, .905), smoothstep(.42, .74, high + (soft - .5) * .5)), smoothstep(.46, .6, high + (soft - .5) * .16) * .9);
+  // A low shelf of cloud with a few tall heads, lit from the right
   for (int i = 0; i < 3; i++) {
-    float n = float(i), size = 21. + n * 7.; vec2 w = vec2(a + drift * (1.5 + n), e) * size + vec2(n * 17.3, n * 5.1);
-    float top = .046 - n * .010 + .042 * pow(fbm(vec2(w.x * .23, n * 3.)), 1.6), puff = heap(w), side = heap(w + vec2(.24, .3));
-    float edge = top + (puff - .45) * .021 - e, body = smoothstep(-.0012, .0028, edge), sun = clamp(.55 + (puff - side) * 1.5 - (edge - .012) * 9., 0., 1.);
-    vec3 tint = mix(mix(vec3(.50, .44, .47), vec3(.86, .67, .53), smoothstep(.1, .55, sun)), vec3(.97, .85, .71), smoothstep(.55, 1., sun));
-    c = mix(c, mix(tint, vec3(.41, .42, .50), smoothstep(.012, .046, edge) * .92), body * (.95 - n * .1));
+    float n = float(i), size = 34. + n * 13.; vec2 w = vec2(a + drift * (1.4 + n * .6), e) * size + vec2(n * 17.3 + 4., n * 5.1);
+    float tall = smoothstep(.56, .82, noise(vec2(w.x * .34 + n * 9., n * 3.))), top = .079 - n * .0085 + .006 * (noise(vec2(w.x * .16, n)) - .5) + tall * (.026 - n * .007), puff = heap(w), side = heap(w + vec2(.26, .3));
+    float edge = top + (puff - .48) * (.0045 + .022 * tall) - e, body = smoothstep(-.0009, .0022, edge), sun = clamp(.5 + (puff - side) * mix(.55, 1.35, tall) + tall * .2 + .06 - (edge - .006) * 10., 0., 1.);
+    vec3 tint = mix(mix(vec3(.585, .485, .46), vec3(.745, .635, .545), smoothstep(.1, .5, sun)), vec3(.87, .77, .655), smoothstep(.5, .95, sun));
+    float strand = fbm(vec2(w.x * .5, e * 330.)); c = mix(c, mix(tint, mix(vec3(.50, .455, .455), vec3(.66, .555, .49), smoothstep(.35, .6, strand)), smoothstep(.006, .02, edge) * .8), body * (.94 - n * .16) * smoothstep(.036, .066, y));
   }
-  c = mix(c, HORIZON, smoothstep(.022, -.004, e) * .85); c += vec3(.13, .075, .03) * exp(-pow((e - .07) * 17., 2.));
   gl_FragColor = vec4(finish(c), 1.);
 }`;
 const SEA_VERT = `${NOISE}${CAMERA}${WAVES}
 attribute vec2 p; varying vec3 P; varying float far;
 void main() {
   // The grid fans out from the viewer, so near water gets the detail and far water reaches the horizon
-  float away = 1.15 * pow(130., p.y), X = p.x * (R.x / S * .62 * away * k + .3), Z = 1. / k - away; vec2 g = vec2(X * rot.x + Z * rot.y, -X * rot.y + Z * rot.x);
-  P = vec3(g.x, ${SEA} + swell(g).x * smoothstep(40., 6., away), g.y); gl_Position = place(P); far = away;
+  float away = 1.05 * pow(140., p.y), X = p.x * (R.x / S * .62 * away * k + .3), Z = 1. / k - away; vec2 g = vec2(X * rot.x + Z * rot.y, -X * rot.y + Z * rot.x);
+  P = vec3(g.x, ${SEA} + (swell(g).x + (peaks(wavelet(g)) - .4) * .072 * quiet(g) * storm) * tall(away), g.y); gl_Position = place(P); far = away;
 }`;
 const SEA_FRAG = `${NOISE}uniform vec2 R; uniform float D, fade, t, storm; uniform vec3 at;${FINISH}${WAVES}
 varying vec3 P; varying float far;
-vec3 above(vec3 d) { float e = max(d.y, 0.); vec3 c = mix(vec3(.46, .45, .49), vec3(.72, .64, .57), smoothstep(.02, .16, e)); return mix(c, vec3(.47, .47, .54), smoothstep(.15, .6, e)) + vec3(.5, .3, .13) * pow(max(dot(d, SUN), 0.), 7.); }
+vec3 above(vec3 d) { float e = max(d.y, 0.); vec3 c = mix(vec3(.40, .41, .44), vec3(.66, .59, .54), smoothstep(.02, .16, e)); return mix(c, vec3(.60, .59, .60), smoothstep(.15, .6, e)) + vec3(.22, .16, .09) * pow(max(dot(d, SUN), 0.), 6.); }
 void main() {
-  vec3 w = swell(P.xz); float near = smoothstep(26., 3., far), fine = smoothstep(9., 2.5, far), e = .012;
+  vec3 w = swell(P.xz) * tall(far); float near = smoothstep(26., 3., far), fine = smoothstep(9., 2.5, far), e = .012;
+  float a0 = noise(P.xz * 2.3);
   // Wind chop on top of the swell: ripples stretched across the wind
-  vec2 q = P.xz * vec2(5.2, 9.) + w.yz * .8 + vec2(t * .5, t * .22), r = P.xz * vec2(19., 31.) - vec2(t * 1.2, t * -.7);
-  float a = fbm(q), ax = fbm(q + vec2(.16, 0.)), az = fbm(q + vec2(0., .16)), b = noise(r), bx = noise(r + vec2(.3, 0.)), bz = noise(r + vec2(0., .3));
-  vec2 slope = w.yz * 1.12 + (vec2(ax, az) - a) * 2.9 * near * storm + (vec2(bx, bz) - b) * .34 * fine;
-  vec3 n = normalize(vec3(-slope.x, 1., -slope.y)), V = normalize(at - P); float height = (w.x + .045 * (a - .45)) / (.075 * storm);
+  vec2 q = P.xz * vec2(5.2, 9.) + w.yz * .22 + vec2(t * .5, t * .22), r = P.xz * vec2(19., 31.) - vec2(t * 1.2, t * -.7);
+  vec2 h = wavelet(P.xz), h2 = P.xz * vec2(9.5, 13.) - vec2(t * .7, t * -.4) + a0 * 1.5; float tiny = peaks(h2), tinyx = peaks(h2 + vec2(.09, 0.)), tinyz = peaks(h2 + vec2(0., .09)); float a = fbm(q), ax = fbm(q + vec2(.16, 0.)), az = fbm(q + vec2(0., .16)), pk = peaks(h), pkx = peaks(h + vec2(.07, 0.)), pkz = peaks(h + vec2(0., .07)), b = noise(r), bx = noise(r + vec2(.3, 0.)), bz = noise(r + vec2(0., .3));
+  vec2 slope = w.yz * 1.12 + ((vec2(ax, az) - a) * 2.1 * near + (vec2(pkx, pkz) - pk) * vec2(2.8, 3.5) * quiet(P.xz) + (vec2(tinyx, tinyz) - tiny) * vec2(1.5, 1.9) * smoothstep(16., 4., far)) * storm + (vec2(bx, bz) - b) * .34 * fine;
+  vec3 n = normalize(vec3(-slope.x, 1., -slope.y)), V = normalize(at - P); float height = (w.x / tall(far) + .05 * (a - .45) + .085 * (pk - .4)) / (.075 * storm);
   float fres = .03 + .97 * pow(1. - max(dot(n, V), 0.), 4.2), face = max(dot(n, SUN), 0.); vec3 up = reflect(-V, n); up = normalize(vec3(up.x, sqrt(up.y * up.y + .03), up.z));
   // Dark in the troughs, green where light comes through a crest
-  vec3 c = mix(vec3(.075, .105, .13), vec3(.245, .295, .295), smoothstep(-.9, .7, height)) + vec3(.25, .245, .17) * smoothstep(.0, 1.3, height) * (.3 + face);
-  c = mix(c, above(up), clamp(fres * .8, 0., .72)); c += vec3(.36, .33, .23) * smoothstep(.55, .95, face) * smoothstep(-.4, 1., height) * .7;
-  c += vec3(1.1, .86, .58) * pow(max(dot(n, normalize(SUN + V)), 0.), 160.) * .9 * near;
+  float wash = fbm(P.xz * vec2(1.1, 2.3) + vec2(t * .05, 0.)); vec3 c = mix(vec3(.115, .165, .21), vec3(.355, .365, .36), smoothstep(-.9, 1.3, height + (wash - .47) * 1.9)) * mix(.6, 1.22, smoothstep(.05, .9, face)) + vec3(.215, .165, .105) * smoothstep(.1, 1.5, height + (wash - .47)) * (.1 + face);
+  c += vec3(.20, .185, .125) * (smoothstep(.72, .93, pk) + .6 * smoothstep(.8, .98, tiny) * near) * smoothstep(-.3, 1.1, height) * mix(.5, 1., near); // pale lick along each sharp crest
+  c = mix(c, above(up), clamp(fres * .42, 0., .34)); c += vec3(.10, .085, .05) * smoothstep(.5, .92, face) * smoothstep(-.5, .9, height);
+  c += vec3(.7, .58, .42) * pow(max(dot(n, normalize(SUN + V)), 0.), 120.) * .5 * near;
   // Foam: broken caps on the crests, streaks running down behind them
-  float lace = fbm(P.xz * vec2(17., 24.) + vec2(t * .35, 0.) + a * 2.), cap = smoothstep(.4, 1.1, height + (lace - .5) * 1.7), streak = smoothstep(.6, .74, fbm(P.xz * vec2(3.2, 15.) + vec2(t * .16, a))) * smoothstep(-.4, .7, height) * .55, foam = cap * smoothstep(.36, .62, lace) + streak;
+  float lace = fbm(P.xz * vec2(17., 24.) + vec2(t * .35, 0.) + a * 2.), cap = smoothstep(1.25, 2.3, height + (lace - .5) * 1.7), streak = smoothstep(.6, .74, fbm(P.xz * vec2(3.2, 15.) + vec2(t * .16, a))) * smoothstep(-.4, .7, height) * .4, foam = cap * smoothstep(.36, .62, lace) + streak;
   for (int i = 0; i < 6; i++) {
     vec4 s = fleet[i]; if (s.z <= 0.) continue; vec2 d = (P.xz - s.xy) / s.z; if (abs(d.x) > 3. || abs(d.y) > 1.2) continue;
     // White water along the hull, a bow wave, a wake behind, and the ship's own dark reflection
@@ -230,7 +274,7 @@ void main() {
     float back = -.68 - d.x, trail = abs(abs(d.y) - .055 - back * .16); foam += step(0., back) * exp(-back * 1.3) * (smoothstep(.055, 0., trail + (lace - .5) * .08) * .9 + smoothstep(.09, .0, abs(d.y)) * smoothstep(.42, .66, lace) * .8);
     float below = smoothstep(.02, .1, d.y) * smoothstep(1.1, .12, d.y), rx = d.x + n.x * .35, hull = smoothstep(.62, .5, abs(rx + .18)); c = mix(c, vec3(.025, .035, .045), below * hull * smoothstep(.4, .1, d.y) * .72); c += vec3(.42, .39, .33) * below * smoothstep(.75, .35, abs(rx + .02)) * smoothstep(.16, .42, d.y) * smoothstep(.45, .85, n.z * .5 + a) * .5;
   }
-  c = mix(c, vec3(.74, .73, .69) * (.62 + .55 * face) + WARM * .08, clamp(foam, 0., .94) * mix(.35, 1., near));
+  c = mix(c, vec3(.70, .685, .62) * (.72 + .42 * face), clamp(foam, 0., .86) * mix(.35, 1., near));
   c = mix(c, HORIZON, 1. - exp(-max(0., far - 5.) * .062)); gl_FragColor = vec4(finish(c), 1.);
 }`;
 // Spray thrown up by the bow

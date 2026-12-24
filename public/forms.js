@@ -133,7 +133,7 @@ export function city(files, touched) {
 
 // The dots for the ship scenes. They gather into sky, sea and ships, then the detailed picture in sea.js takes over.
 export function voyage(ships = VOYAGE) {
-  const f = blank(N, { size: 2.6, alpha: 1, level: 1, tilt: -0.03, bob: 0.012, sway: 0.17, fit: 1.3, paint: true, scene: ships }), r = seeded(12), sky = 34000, far = 78000, near = 132000;
+  const f = blank(N, { size: 2.6, alpha: 1, level: 1, tilt: -0.058, bob: 0.007, sway: 0.17, fit: 1.2, paint: true, scene: ships }), r = seeded(12), sky = 34000, far = 78000, near = 132000;
   f.boat = [far, near, sky, SEA];
   const ramp = (list, t) => { const n = Math.max(0, Math.min(0.999, t)) * (list.length - 1), a = Math.floor(n); return mix(list[a], list[a + 1], n - a); };
   for (let k = 0; k < sky; k++) { const h = r() ** 1.5; f.set(k, (r() * 2 - 1) * 11, -0.1 + h * 4.6, -14, ramp(['#4a4b5e', '#d3a67e', '#8a7a7c', '#6a6172', '#3d3a4c'], h * 1.15 + (r() - 0.5) * 0.08)); }
@@ -148,7 +148,7 @@ export function voyage(ships = VOYAGE) {
     const [ox, oz, size, haze] = ships[id], end = place === ships.length - 1 ? near : k + Math.round((room[id] / whole) * (near - far)), list = [];
     for (let q = end - k; q > 0; q--) {
       const pick = r() * total; let lo = 0, hi = tris - 1; while (lo < hi) { const c = (lo + hi) >> 1; if (area[c] < pick) lo = c + 1; else hi = c; }
-      let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const o = lo * 30, p = [0, 1, 2].map((q2) => m[o + q2] * (1 - u - v) + m[o + 10 + q2] * u + m[o + 20 + q2] * v), light = 0.42 + 0.62 * Math.abs(m[o + 3] * sun[0] + m[o + 4] * sun[1] + m[o + 5] * sun[2]); list.push([p, tone[m[o + 8]].map((c) => Math.min(255, c * light) * (1 - haze) + 85 * haze)]);
+      let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const o = lo * 30, p = [0, 1, 2].map((q2) => m[o + q2] * (1 - u - v) + m[o + 10 + q2] * u + m[o + 20 + q2] * v), light = 0.42 + 0.62 * Math.abs(m[o + 3] * sun[0] + m[o + 4] * sun[1] + m[o + 5] * sun[2]); list.push([p, tone[Math.round(m[o + 8])].map((c) => Math.min(255, c * light) * (1 - haze) + 85 * haze)]);
     }
     list.sort((a, b) => a[0][2] - b[0][2]); for (const [p, c] of list) f.set(k++, p[0] * size + ox, SEA + p[1] * size, p[2] * size + oz, c);
   });
