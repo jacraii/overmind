@@ -128,7 +128,7 @@ float heap(vec2 p) { p += (vec2(noise(p * 1.7), noise(p * 1.7 + 5.)) - .5) * .5;
 const vec3 SUN = vec3(${SUN.map((v) => (v / Math.hypot(...SUN)).toFixed(4))}), WARM = vec3(1.02, .90, .76), HORIZON = vec3(.315, .358, .425);
 `;
 // Shared camera: the same one the dots use, so they land exactly on the ship. w carries distance.
-const CAMERA = `uniform vec2 o, R; uniform vec4 rot; uniform float S, k, t, storm, fade;
+const CAMERA = `uniform float grain; uniform vec2 o, R; uniform vec4 rot; uniform float S, k, t, storm, fade;
 vec4 place(vec3 p) {
   float X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x, w = 1. - (p.y * rot.w + Z * rot.z) * k;
   return vec4((o.x / R.x * 2. - 1.) * w + X * S / R.x * 2., (1. - o.y / R.y * 2.) * w + (p.y * rot.z - Z * rot.w) * S / R.y * 2., 1.0053 * w - .1203, w);
@@ -137,7 +137,8 @@ vec3 eye() { float Z = rot.z / k; return vec3(Z * rot.y, rot.w / k, Z * rot.x); 
 `;
 // Slightly darker at the edges, with the faint brush grain of a painting
 const FINISH = `
-vec3 finish(vec3 c) { c = clamp(c, 0., 1.); vec2 q = gl_FragCoord.xy / (R * D) - .5; c *= 1.03 - dot(q, q) * .26; vec2 w = gl_FragCoord.xy / D; c *= .985 + .03 * noise(w * vec2(.9, .22)) * noise(w * vec2(.2, .8)) * 2.; return (c + (hash(gl_FragCoord.xy) - .5) * .014) * fade; }
+uniform highp float grain;
+vec3 finish(vec3 c) { if (grain > 0.) { float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, 1.55); } c = clamp(c, 0., 1.); vec2 q = gl_FragCoord.xy / (R * D) - .5; c *= 1.03 - dot(q, q) * .26; vec2 w = gl_FragCoord.xy / D; c *= .985 + .03 * noise(w * vec2(.9, .22)) * noise(w * vec2(.2, .8)) * 2.; return (c + (hash(gl_FragCoord.xy) - .5) * .014) * fade; }
 `;
 const WAVES = `
 uniform vec4 fleet[6];
@@ -169,7 +170,7 @@ void main() {
     float r = sin(t * .9 + phase) * .04, c = cos(r), s = sin(r);
     q = vec3(q.x * c - q.y * s, q.x * s + q.y * c + sin(t * 1.3 + phase) * .012 - .002, q.z); v = vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
   }
-  P = q * ship.z + vec3(ship.x, ${SEA}, ship.y); N = v; gl_Position = place(P); far = gl_Position.w;
+  P = q * ship.z + vec3(ship.x, ${SEA}, ship.y); N = v; gl_Position = place(P); far = gl_Position.w; gl_PointSize = grain * (.75 + .5 * hash(p.xy * 91.7));
 }`;
 const SHIP_FRAG = `${NOISE}uniform vec2 R; uniform float D, fade, haze, t; uniform sampler2D shade; uniform mat4 light; uniform vec3 at;
 varying vec3 N, L, P; varying vec3 uv; varying float far;${FINISH}
@@ -218,7 +219,7 @@ void main() {
 const SHADE_VERT = 'precision highp float; attribute vec3 p; attribute vec4 m; uniform mat4 light; varying float z; void main() { gl_Position = light * vec4(p, 1.); if (m.z > 8.5 && m.z < 9.5) gl_Position = vec4(9.); z = gl_Position.z * .5 + .5; }';
 const SHADE_FRAG = 'precision highp float; varying float z; void main() { vec3 c = fract(z * vec3(1., 255., 65025.)); gl_FragColor = vec4(c - c.yzz * vec3(1. / 255., 1. / 255., 0.), 1.); }';
 
-const SKY_VERT = 'attribute vec2 p; void main() { gl_Position = vec4(p, .9999, 1.); }';
+const SKY_VERT = 'attribute vec2 p; uniform float grain; void main() { gl_Position = vec4(p, .9999, 1.); gl_PointSize = grain * (.6 + .7 * fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5)); }';
 const SKY_FRAG = `${NOISE}uniform vec2 o, R; uniform vec4 rot; uniform float S, k, t, D, fade;${FINISH}
 void main() {
   vec2 q = vec2(gl_FragCoord.x / D - o.x, gl_FragCoord.y / D - (R.y - o.y)) / S; float Z = -q.y * rot.w - rot.z / k, h = q.y * rot.z - rot.w / k, X = q.x;
@@ -245,7 +246,7 @@ attribute vec2 p; varying vec3 P; varying float far;
 void main() {
   // The grid fans out from the viewer, so near water gets the detail and far water reaches the horizon
   float away = 1.05 * pow(140., p.y), X = p.x * (R.x / S * .62 * away * k + .3), Z = 1. / k - away; vec2 g = vec2(X * rot.x + Z * rot.y, -X * rot.y + Z * rot.x);
-  P = vec3(g.x, ${SEA} + (swell(g).x + (peaks(wavelet(g)) - .4) * .072 * quiet(g) * storm) * tall(away), g.y); gl_Position = place(P); far = away;
+  P = vec3(g.x, ${SEA} + (swell(g).x + (peaks(wavelet(g)) - .4) * .072 * quiet(g) * storm) * tall(away), g.y); if (grain > 0.) P.y += .004; gl_Position = place(P); far = away; gl_PointSize = grain * (.7 + .6 * hash(p * 57.3));
 }`;
 const SEA_FRAG = `${NOISE}uniform vec2 R; uniform float D, fade, t, storm; uniform vec3 at;${FINISH}${WAVES}
 varying vec3 P; varying float far;
@@ -290,6 +291,29 @@ const SPRAY_FRAG = 'precision mediump float; varying float a; uniform float fade
 export const VOYAGE = [[0, 0, 1, 0], [-5.4, -11, 1, 0.62], [7.6, -17, 1.05, 0.76]];
 export const FLEET = [[-0.35, 0.1, 0.82, 0], [1.5, -1.7, 0.86, 0.13], [-2.5, -2.6, 0.9, 0.22], [3.7, -5.2, 0.95, 0.4], [-0.6, -6.6, 0.95, 0.48], [-6.2, -10, 1, 0.62]];
 
+// Dots for the all-dots look: spread over the ship's surfaces, the water and the sky. They're shuffled, so drawing fewer just thins them out.
+export const GRAINS = { ship: 460000, sea: 430000, sky: 260000 };
+function grains(mesh) {
+  let s = 77; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const tris = mesh.length / 30, area = new Float64Array(tris), boost = { [MAT.rope]: 7, [MAT.wood]: 2.2, [MAT.lamp]: 3, [MAT.furled]: 1.5, [MAT.deck]: 0.5, [MAT.gull]: 0.02, [MAT.stars]: 1.6, [MAT.blue]: 1.6, [MAT.pennant]: 1.5 }; let total = 0;
+  for (let n = 0; n < tris; n++) { const o = n * 30, e = (k, q) => mesh[o + k + q] - mesh[o + q], ax = e(10, 0), ay = e(10, 1), az = e(10, 2), bx = e(20, 0), by = e(20, 1), bz = e(20, 2); area[n] = total += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) * (boost[Math.round(mesh[o + 8])] ?? 1); }
+  const ship = new Float32Array(GRAINS.ship * 10), sea = new Float32Array(GRAINS.sea * 2), sky = new Float32Array(GRAINS.sky * 2);
+  for (let k = 0; k < GRAINS.ship; k++) {
+    const pick = ((k * 0.6180339887498949) % 1) * total; let lo = 0, hi = tris - 1; while (lo < hi) { const c = (lo + hi) >> 1; if (area[c] < pick) lo = c + 1; else hi = c; }
+    let u = (k * 0.7548776662 + r() * 0.02) % 1, v = (k * 0.5698402910 + r() * 0.02) % 1; if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v, o = lo * 30, at = k * 10; for (let q = 0; q < 10; q++) ship[at + q] = mesh[o + q] * w + mesh[o + 10 + q] * u + mesh[o + 20 + q] * v;
+  }
+  // Even over the screen, not over the water, so near and far look equally fine
+  for (let k = 0; k < GRAINS.sea; k++) { sea[k * 2] = ((k * 0.7548776662466927) % 1) * 2 - 1; const away = 1 / (1 / 1.05 + (1 / 147 - 1 / 1.05) * ((k * 0.5698402909980532) % 1)); sea[k * 2 + 1] = Math.log(away / 1.05) / Math.log(140); }
+  for (let k = 0; k < GRAINS.sky; k++) { sky[k * 2] = ((k * 0.7548776662466927 + r() * 0.0006) % 1) * 2 - 1; sky[k * 2 + 1] = ((k * 0.5698402909980532 + r() * 0.001) % 1) * 2 - 1; }
+  return { ship, sea, sky };
+}
+
+/** How many dots the all-dots look draws for these ships. */
+export const share = ([, z, size]) => Math.round(GRAINS.ship * Math.min(1, (size * 5) / (5 - z)) ** 2);
+export const grainCount = (ships, view) => Math.round(thin(view) * ships.reduce((n, s) => n + share(s), GRAINS.sea + GRAINS.sky));
+// Small windows get fewer dots, so they stay separate instead of merging into a solid picture
+const thin = (v) => Math.min(1, Math.max(0.12, (v.W * v.H * v.d * v.d) / 1.4e6));
+
 export function createSea(gl, build, buffer) {
   let ship, shade, sky, sea, spray;
   try { ship = build(SHIP_VERT, SHIP_FRAG); shade = build(SHADE_VERT, SHADE_FRAG); sky = build(SKY_VERT, SKY_FRAG); sea = build(SEA_VERT, SEA_FRAG); spray = build(SPRAY_VERT, SPRAY_FRAG); } catch (e) { console.warn(`The detailed ship can't run here, so it stays as dots. ${e.message}`); return null; }
@@ -311,17 +335,22 @@ export function createSea(gl, build, buffer) {
   gl.useProgram(shade.p); gl.uniformMatrix4fv(shade.u.light, false, light); feed(shade, hull, [['p', 3, 0], ['m', 4, 24]], 40)(); feed(shade, hull, [['p', 3, 0], ['m', 4, 24]], 40); gl.drawArrays(gl.TRIANGLES, 0, count);
   for (const n of ['p', 'm']) gl.disableVertexAttribArray(shade.at(n)); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+  let dust = null;
   return {
     draw(v, ships, fade) {
+      if (v.dots) { dust ??= Object.fromEntries(Object.entries(grains(mesh)).map(([k, a]) => [k, buffer(a)])); fade *= 1.22; }
+      const grain = v.dots ? Math.max(1.7, Math.sqrt((v.W * v.H * v.d * v.d) / 1.75e6) * 1.9) : 0, few = thin(v), hollow = (on, room = 500) => { gl.colorMask(!on, !on, !on, !on); if (on) gl.enable(gl.POLYGON_OFFSET_FILL); else gl.disable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(room > 1000 ? 5 : 1, room); };
       const storm = 1 + Math.min(1, v.heat) * 0.55, at = [(v.ct / v.k) * v.s, v.st / v.k, (v.ct / v.k) * v.c], t = v.clock % 6000;
-      const use = ({ p, u }) => { gl.useProgram(p); const set = (n, f, ...a) => u[n] && gl[f](u[n], ...a); set('o', 'uniform2f', v.cx, v.cy); set('R', 'uniform2f', v.W, v.H); set('rot', 'uniform4f', v.c, v.s, v.ct, v.st); set('at', 'uniform3f', ...at); for (const [n, a] of [['S', v.S], ['k', v.k], ['t', t], ['storm', storm], ['fade', fade], ['D', v.d]]) set(n, 'uniform1f', a); };
+      const use = ({ p, u }) => { gl.useProgram(p); const set = (n, f, ...a) => u[n] && gl[f](u[n], ...a); set('o', 'uniform2f', v.cx, v.cy); set('R', 'uniform2f', v.W, v.H); set('rot', 'uniform4f', v.c, v.s, v.ct, v.st); set('at', 'uniform3f', ...at); for (const [n, a] of [['S', v.S], ['k', v.k], ['t', t], ['storm', storm], ['fade', fade], ['D', v.d], ['grain', grain]]) set(n, 'uniform1f', a); };
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+      const list = new Float32Array(24); ships.forEach(([sx, sz, size], i) => list.set([sx, sz, size, 0], i * 4));
+      const waves = (hidden) => { use(sea); gl.uniform4fv(sea.u['fleet[0]'], list); if (hidden) { gl.uniform1f(sea.u.grain, 0); hollow(true, 1800); } const off = feed(sea, water, [['p', 2, 0]]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces); gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0); off(); if (hidden) hollow(false); };
       use(ship); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadow); gl.uniform1i(ship.u.shade, 0); gl.uniformMatrix4fv(ship.u.light, false, light);
       let done = feed(ship, hull, [['p', 3, 0], ['n', 3, 12], ['m', 4, 24]], 40);
-      ships.forEach(([sx, sz, size, haze], i) => { gl.uniform4f(ship.u.ship, sx, sz, size, 0); gl.uniform1f(ship.u.phase, i * 1.7); gl.uniform1f(ship.u.haze, haze); gl.drawArrays(gl.TRIANGLES, 0, count); }); done();
-      use(sea); const list = new Float32Array(24); ships.forEach(([sx, sz, size], i) => list.set([sx, sz, size, 0], i * 4)); gl.uniform4fv(sea.u['fleet[0]'], list);
-      done = feed(sea, water, [['p', 2, 0]]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces); gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0); done();
-      use(sky); done = feed(sky, quad, [['p', 2, 0]]); gl.drawArrays(gl.TRIANGLES, 0, 3); done();
+      ships.forEach(([sx, sz, size, haze], i) => { gl.uniform4f(ship.u.ship, sx, sz, size, 0); gl.uniform1f(ship.u.phase, i * 1.7); gl.uniform1f(ship.u.haze, haze); if (v.dots) hollow(true); gl.drawArrays(gl.TRIANGLES, 0, count); if (v.dots) hollow(false); }); done();
+      if (v.dots) { waves(true); use(ship); gl.uniform1i(ship.u.shade, 0); gl.uniformMatrix4fv(ship.u.light, false, light); gl.uniform1f(ship.u.grain, grain * 0.82); done = feed(ship, dust.ship, [['p', 3, 0], ['n', 3, 12], ['m', 4, 24]], 40); ships.forEach(([sx, sz, size, haze], i) => { gl.uniform4f(ship.u.ship, sx, sz, size, 0); gl.uniform1f(ship.u.phase, i * 1.7); gl.uniform1f(ship.u.haze, haze); gl.drawArrays(gl.POINTS, 0, Math.round(few * share([sx, sz, size]))); }); done(); }
+      if (v.dots) { use(sea); gl.uniform4fv(sea.u['fleet[0]'], list); gl.uniform1f(sea.u.fade, fade * 1.12); done = feed(sea, dust.sea, [['p', 2, 0]]); gl.drawArrays(gl.POINTS, 0, Math.round(few * GRAINS.sea)); done(); } else waves(false);
+      use(sky); if (v.dots) { gl.uniform1f(sky.u.fade, fade * 0.74); gl.uniform1f(sky.u.grain, grain * 0.86); } done = feed(sky, v.dots ? dust.sky : quad, [['p', 2, 0]]); if (v.dots) gl.drawArrays(gl.POINTS, 0, Math.round(few * GRAINS.sky)); else gl.drawArrays(gl.TRIANGLES, 0, 3); done();
       use(spray); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform4f(spray.u.ship, ...ships[0].slice(0, 3), 0); done = feed(spray, drops, [['i', 1, 0]]); gl.drawArrays(gl.POINTS, 0, 420); done(); gl.depthMask(true);
     },
   };

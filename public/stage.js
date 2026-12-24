@@ -1,6 +1,6 @@
 // The big picture in the middle. The graphics card draws the dots; labels, threads and readouts are drawn on top.
 import { createPoints } from '/points.js';
-import { FLEET } from '/sea.js';
+import { FLEET, grainCount } from '/sea.js';
 import * as F from '/forms.js';
 import * as X from '/scenes.js';
 import { COLORS, CORAL, GOLD, TAU, lorenz, lorenzAt, theme } from '/forms.js';
@@ -42,7 +42,7 @@ const SCOPED = new Set(['brain', 'galaxy', 'helix', 'bubbles', 'cubes', 'tessera
 
 export function createStage(canvas, under) {
   const view = fit(canvas, () => { cache = null; if (form?.wide) rebuild(name, false); if (still.matches) draw(0); });
-  const { g } = view, options = { labels: true, spin: true };
+  const { g } = view, options = { labels: true, spin: true, dots: true };
   let state = null, files = [], cpu = 0, name = 'brain', form = F.sphere(), prev = form, morph = 1, turn = 0.35, clock = 0, heat = 0, head = 0, last = 0, fps = 0, cache = null, tags = [], sparks = [], margin = 0, dots = createPoints(under);
   const sig = {};
 
@@ -77,7 +77,7 @@ export function createStage(canvas, under) {
     const spot = (i) => at([form.p[i * 3], form.p[i * 3 + 1], form.p[i * 3 + 2]]);
     if (dots?.lost) dots = null;
     under.hidden = !dots;
-    if (dots) dots.draw({ W, H, d: view.d, cx, cy, S, c, s, ct, st, k: lens, ease, morph, heat, clock }, prev, form); else plain(at, ease);
+    if (dots) dots.draw({ dots: options.dots, W, H, d: view.d, cx, cy, S, c, s, ct, st, k: lens, ease, morph, heat, clock }, prev, form); else plain(at, ease);
 
     if (form.lines) for (const line of form.lines) {
       g.strokeStyle = line.color; g.globalAlpha = line.alpha * ease * ease; g.lineWidth = 0.9; g.beginPath();
@@ -251,17 +251,18 @@ export function createStage(canvas, under) {
     },
     // Numbers for the corner. They describe what is on screen right now.
     info() {
+      const total = () => (options.dots && form.scene ? grainCount(form.scene, view) : form.n).toLocaleString('en-US');
       const heading = () => `${Math.round((((turn % TAU) + TAU) % TAU / TAU) * 360)}°`, n = (v) => v.toFixed(2), rows = {
         attractor: () => { const [x, y, z] = lorenz[Math.floor(head)]; return [['x', n(x)], ['y', n(y)], ['z', n(z)], ['lyapunov', '0.906']]; },
         knot: () => [['crossings', 3], ['genus', 1], ['strands', form.strands], ['turn', `${Math.round(((turn % TAU) / TAU) * 360)}°`]],
         layers: () => [['inputs', form.inputs?.length ?? 0], ['links', count(form.links ?? 0)], ['agents', state.agents.length], ['ready', state.agents.filter((a) => a.connected).length]],
         clusters: () => [['files', files.length], ['folders', files.length ? form.folders ?? 0 : 0], ['changed', touched().size], ['points', form.n.toLocaleString('en-US')]],
         city: () => [['file towers', form.towers ?? 0], ['turn', heading()], ['changed', touched().size], ['points', form.n.toLocaleString('en-US')]],
-        ship: () => [['points', form.n.toLocaleString('en-US')], ['heading', heading()], ['pitch', `${Math.round(form.tilt * 57.3)}°`], ['morph', `${Math.round(morph * 100)}%`]],
+        ship: () => [['points', total()], ['heading', heading()], ['pitch', `${Math.round(form.tilt * 57.3)}°`], ['morph', `${Math.round(morph * 100)}%`]],
         field: () => [['strands', form.strands], ['points', form.n.toLocaleString('en-US')], ['turn', heading()], ['morph', `${Math.round(morph * 100)}%`]],
         ring: () => [['words', form.wordCount ?? 0], ['files', files.length], ['board', state.project.board.items.length], ['turn', heading()]],
         calendar: () => [['year', new Date().getFullYear()], ['active days', form.active ?? 0], ['tokens', count(form.total ?? 0)], ['points', form.n.toLocaleString('en-US')]],
-      }[name]?.() ?? [...(form.facts ?? [['form', name]]), ['points', form.n.toLocaleString('en-US')], ['morph', `${Math.round(morph * 100)}%`], ['board', state.project.board.items.length]].slice(0, 4);
+      }[name]?.() ?? [...(form.facts ?? [['form', name]]), ['points', total()], ['morph', `${Math.round(morph * 100)}%`], ['board', state.project.board.items.length]].slice(0, 4);
       return { rows, fps: still.matches ? 0 : Math.round(fps), clock };
     },
     pulse({ agentId }) { if (!still.matches) for (let i = 0; i < 46; i++) sparks.push({ i: Math.floor(Math.random() * form.n), t: -Math.random() * 0.3, color: COLORS[agentId] ?? '#fff' }); },

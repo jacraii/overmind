@@ -328,9 +328,9 @@ $('aloud').onclick = () => {
   if (!aloud) window.speechSynthesis?.cancel(); else say('I will read replies out loud.');
 };
 // These two are remembered on this computer. Both start on.
-const kept = { glass: localStorage.getItem('glass') !== 'off', clicks: localStorage.getItem('clicks') !== 'off' };
-for (const id of ['glass', 'clicks']) { flip(id, kept[id]); $(id).onclick = () => { kept[id] = !kept[id]; localStorage.setItem(id, kept[id] ? 'on' : 'off'); flip(id, kept[id]); document.body.classList.toggle('glass', kept.glass); }; }
-document.body.classList.toggle('glass', kept.glass);
+const kept = { glass: localStorage.getItem('glass') !== 'off', clicks: localStorage.getItem('clicks') !== 'off', dots: localStorage.getItem('dots') !== 'off' };
+for (const id of ['glass', 'clicks', 'dots']) { flip(id, kept[id]); $(id).onclick = () => { kept[id] = !kept[id]; localStorage.setItem(id, kept[id] ? 'on' : 'off'); flip(id, kept[id]); document.body.classList.toggle('glass', kept.glass); stage.options.dots = kept.dots; stage.refresh(); }; }
+document.body.classList.toggle('glass', kept.glass); stage.options.dots = kept.dots;
 const pressed = (e) => { const b = e.target.closest?.('button, select, summary, [role=button]'); return kept.clicks && b && !b.disabled; };
 addEventListener('pointerdown', (e) => pressed(e) && click(false)); addEventListener('pointerup', (e) => pressed(e) && click(true));
 addEventListener('click', (e) => e.detail === 0 && e.isTrusted && pressed(e) && click(false)); // pressed with the keyboard
