@@ -2,7 +2,7 @@
 export const MAX = 170000;
 const VERT = `precision highp float;
 attribute vec3 a, b, ca, cb; attribute float i;
-uniform float ease, morph, S, d, size, na, nb, k, heat, t, alpha, level; uniform vec2 o, R; uniform vec4 rot, boatA, boatB;
+uniform float kindA, kindB, ease, morph, S, d, size, na, nb, k, heat, t, alpha, level; uniform vec2 o, R; uniform vec4 rot, boatA, boatB;
 varying vec4 col;
 // Rocks the ship and moves the waves. boat: first ship dot, first dot after it, first sea dot, sea level.
 vec3 sail(vec3 p, vec4 boat) {
@@ -10,13 +10,23 @@ vec3 sail(vec3 p, vec4 boat) {
   if (i >= boat.x && i < boat.y) { float r = sin(t * .9) * .04, c = cos(r), s = sin(r), h = p.y - boat.w; return vec3(p.x * c - h * s, boat.w + p.x * s + h * c + sin(t * 1.3) * .016, p.z); }
   return p + vec3(0., (sin(p.x * 3.1 + p.z * 2. - t * 1.2) * .028 + sin(p.x * 6.3 - p.z * 4. + t * 1.7) * .013) * smoothstep(-2.4, -.4, p.z), 0.);
 }
+// Other kinds of movement: 1 flying outward, 2 pulses of light, 3 drifting, 4 waving, 5 turning like a wheel
+vec3 act(vec3 p, float kind, out float glow) {
+  glow = 1.;
+  if (kind > .5 && kind < 1.5) { float l = max(length(p.xy), .001), n = mod(l + t * .8, 2.6); n = n * n / 2.6; glow = smoothstep(0., .5, n); return p * (n / l); }
+  if (kind > 1.5 && kind < 2.5) glow = .62 + 1.1 * pow(.5 + .5 * sin(p.y * 4. + t * 2.6 + p.x * 1.7), 6.);
+  if (kind > 2.5 && kind < 3.5) return p + vec3(sin(t * .7 + p.z * 5.) * .05, sin(t * 1.4 + p.x * 3. + p.z * 7.) * .022, 0.);
+  if (kind > 3.5 && kind < 4.5) return p + vec3(sin(p.y * 3. + t * 1.1) * .018, sin(p.x * 3.4 - t * 1.5) * .03, 0.);
+  if (kind > 4.5) { float r = t * .07, c = cos(r), s = sin(r); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
+  return p;
+}
 void main() {
-  vec3 p = mix(sail(a, boatA), sail(b, boatB), ease) * (1. + sin(i * 12.9 + t * 9.) * heat);
+  float ga, gb; vec3 pa = act(sail(a, boatA), kindA, ga), pb = act(sail(b, boatB), kindB, gb), p = mix(pa, pb, ease) * (1. + sin(i * 12.9 + t * 9.) * heat);
   float sw = sin(morph * 3.14159) * .2 * sin(i * 1.7), X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x, z = p.y * rot.w + Z * rot.z, q = 1. / (1. - z * k);
   vec2 at = vec2(o.x + (X + sw) * S * q, o.y - (p.y * rot.z - Z * rot.w + sw * cos(i)) * S * q);
   gl_Position = vec4(at.x / R.x * 2. - 1., 1. - at.y / R.y * 2., -z * .3, 1.);
   gl_PointSize = max(1., size * d * (.95 + z * .3) * q);
-  col = vec4(mix(ca, cb, ease), mix(step(i, na), step(i, nb), ease) * mix(clamp(.55 + z * .55, .08, 1.), 1., level) * alpha);
+  col = vec4(mix(ca, cb, ease), mix(step(i, na), step(i, nb), ease) * mix(clamp(.55 + z * .55, .08, 1.), 1., level) * alpha * mix(ga, gb, ease));
 }`;
 const FRAG = 'precision mediump float; varying vec4 col; void main() { gl_FragColor = col; }';
 const MESH_VERT = `precision highp float;
@@ -27,8 +37,8 @@ void main() {
   float X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x; z = p.y * rot.w + Z * rot.z; float q = 1. / (1. - z * k);
   gl_Position = vec4((o.x + X * S * q) / R.x * 2. - 1., 1. - (o.y - (p.y * rot.z - Z * rot.w) * S * q) / R.y * 2., -z * .3 + .004, 1.); at = uv;
 }`;
-const MESH_FRAG = `precision mediump float; varying vec2 at; varying float z; uniform sampler2D words; uniform float worded, alpha;
-void main() { gl_FragColor = worded > .5 ? vec4((texture2D(words, at).rgb + .035) * (.1 + .95 * smoothstep(-.7, .75, z)), alpha) : vec4(vec3(at.x) * smoothstep(.87, 1., alpha), 1.); }`;
+const MESH_FRAG = `precision mediump float; varying vec2 at; varying float z; uniform sampler2D words; uniform float worded, alpha; uniform vec3 tint;
+void main() { gl_FragColor = worded > .5 ? vec4((texture2D(words, at).rgb + .035) * (.1 + .95 * smoothstep(-.7, .75, z)), alpha) : vec4(tint * at.x * smoothstep(.87, 1., alpha), 1.); }`;
 
 /** Returns null when this computer can't do it, so the plain drawing is used instead. */
 export function createPoints(canvas) {
@@ -47,10 +57,12 @@ export function createPoints(canvas) {
   try { dots = build(VERT, FRAG); mesh = build(MESH_VERT, MESH_FRAG); } catch { return null; }
   const buffer = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
   const order = buffer(Float32Array.from({ length: MAX }, (_, i) => i)), kept = new Map();
+  // Every form gets the same number of dots here, so any form can turn into any other. Spare dots sit on top of the used ones.
+  const fill = (from, Type) => { const all = new Type(MAX * 3); all.set(from); for (let at = from.length; at < all.length; at *= 2) all.copyWithin(at, 0, at); return all; };
   // Forms are sent to the graphics card once and dropped when they're no longer on screen.
   const load = (form) => {
     if (!kept.has(form)) {
-      const k = { p: buffer(form.p), c: buffer(form.c) };
+      const k = { p: buffer(fill(form.p, Float32Array)), c: buffer(fill(form.c, Uint8Array)) };
       if (form.solid) { k.solid = buffer(form.solid); k.count = form.solid.length / 5; }
       if (form.words) { k.words = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, k.words); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, form.words); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
       kept.set(form, k);
@@ -73,7 +85,7 @@ export function createPoints(canvas) {
       const surface = B.solid && (form.words || v.ease > 0.93);
       if (surface) {
         gl.useProgram(mesh.p); common(mesh); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.uniform1f(mesh.u.worded, form.words ? 1 : 0); gl.uniform1f(mesh.u.alpha, v.ease * v.ease);
+        gl.uniform3fv(mesh.u.tint, form.tint ?? [1, 1, 1]); gl.uniform1f(mesh.u.worded, form.words ? 1 : 0); gl.uniform1f(mesh.u.alpha, v.ease * v.ease);
         if (B.words) gl.bindTexture(gl.TEXTURE_2D, B.words);
         feed(mesh, 'p', B.solid, 3, gl.FLOAT, false, 20, 0); feed(mesh, 'uv', B.solid, 2, gl.FLOAT, false, 20, 12);
         gl.drawArrays(gl.TRIANGLES, 0, B.count);
@@ -82,7 +94,7 @@ export function createPoints(canvas) {
       gl.useProgram(dots.p); common(dots); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, form.paint ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
       gl.uniform4fv(dots.u.boatA, prev.boat ?? [0, 0, 0, 0]); gl.uniform4fv(dots.u.boatB, form.boat ?? [0, 0, 0, 0]);
       const lerp = (key) => prev[key] + (form[key] - prev[key]) * v.ease;
-      for (const [name, value] of Object.entries({ ease: v.ease, morph: v.morph, d: v.d, size: lerp('size') * (form.paint ? Math.max(0.8, v.S / 235) : 1), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 600, alpha: lerp('alpha'), level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
+      for (const [name, value] of Object.entries({ kindA: prev.kind ?? 0, kindB: form.kind ?? 0, ease: v.ease, morph: v.morph, d: v.d, size: lerp('size') * (form.paint ? Math.max(0.8, v.S / 235) : 1), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 600, alpha: lerp('alpha'), level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
       feed(dots, 'a', A.p, 3); feed(dots, 'b', B.p, 3); feed(dots, 'ca', A.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'cb', B.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'i', order, 1);
       gl.drawArrays(gl.POINTS, 0, Math.max(prev.n, form.n));
       for (const n of ['a', 'b', 'ca', 'cb', 'i']) gl.disableVertexAttribArray(dots.at(n));

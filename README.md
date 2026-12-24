@@ -9,15 +9,16 @@ One screen for talking to your coding agents, watching them work and deciding wh
 - **Group chat and solo chats.** Message everyone, one agent, or use `@claude`.
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
 - **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you.
-- **Mindview.** Up to 170,000 dots that turn into twelve forms: brain, sphere, spark, city, ship, field, network, words, orbit, knot, files and calendar. Click the picture or a form button to change it. The city has one tall tower per project file (the first 150). Labels, network, words, files and calendar show real records. The other shapes, and the city's low blocks, are decoration.
+- **Mindview.** Up to 170,000 dots that turn into 34 scenes, from a brain to a city, a galaxy, a storm at sea and fish that become birds. Each scene gives the screen its own color. Click the picture or a scene button to change it. The names in Swarm, Wires, Words, Network, Files and Days come from your real project, and City has one lit tower per file (the first 150). Everything else, such as the small robots in Swarm, is decoration.
 - **Live diagrams.** Agents, the board, a map of your project's files, every review and how you answered, tokens per day, your computer's processor and memory, how long replies took, and the messages you sent.
 
+![Six of the scenes: city, swarm, code wheel, bubbles, DNA and light tree](docs/scenes.jpg)
 ![The sailing ship in Show mode](docs/ship.jpg)
 ![The particle city in Show mode](docs/city.jpg)
 
 - **Real numbers only.** If there is no reading, you see a question mark.
 - **Sound.** Off until you turn it on. Beeps for activity and a spoken "needs you", using a voice already on your computer.
-- **Show mode.** A full-screen version for recording.
+- **Show mode.** A full-screen version for recording. Turn on **Fast cuts** for a new scene every second.
 
 ## What works today
 

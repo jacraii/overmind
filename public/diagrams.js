@@ -1,5 +1,5 @@
 // The numbered panels. Everything drawn here comes from the app's own records or this computer.
-import { COLORS, STATUS, GOLD, CORAL, SAYS, count, dayKey, fit, still } from '/stage.js';
+import { COLORS, STATUS, GOLD, CORAL, theme, SAYS, count, dayKey, fit, still } from '/stage.js';
 
 const $ = (id) => document.getElementById(id);
 const SOFT = '#a39c93', LINE = '#2b2724', TEXT = '#f4f1ec', TAU = Math.PI * 2;
@@ -18,17 +18,17 @@ export function createDiagrams() {
       const now = Date.now(), bars = new Array(30).fill(0);
       for (const e of state.project.activity) { const m = Math.floor((now - e.at) / 60_000); if (m >= 0 && m < 30) bars[29 - m] += 1; }
       const top = Math.max(4, ...bars), step = W / 30;
-      bars.forEach((n, i) => { const h = Math.max(2, (n / top) * H); g.fillStyle = i === 29 ? CORAL : n ? '#d9d4cb' : '#59524c'; g.fillRect(i * step, H - h, Math.max(1.5, step - 2), h); });
+      bars.forEach((n, i) => { const h = Math.max(2, (n / top) * H); g.fillStyle = i === 29 ? theme.accent : n ? theme.light : '#59524c'; g.fillRect(i * step, H - h, Math.max(1.5, step - 2), h); });
     },
     map(g, W, H) {
       if (!tree) return;
       if (!tree.nodes.length) return text(g, 'no files here yet', W / 2, H / 2 + 4, { align: 'center' });
       const cx = W / 2, cy = H / 2, rx = W / 2 - 5, ry = H / 2 - 5, touched = new Set(Object.values(state.project.rooms).flat().flatMap((m) => m.files ?? []).map((f) => f.replaceAll('\\', '/')));
       const at = (n) => [cx + Math.cos(n.angle) * n.r * rx, cy + Math.sin(n.angle) * n.r * ry];
-      g.lineWidth = 0.7; g.strokeStyle = '#8a5a48'; g.globalAlpha = 0.7; g.beginPath();
+      g.lineWidth = 0.7; g.strokeStyle = theme.accent; g.globalAlpha = 0.5; g.beginPath();
       for (const n of tree.nodes) { const [x, y] = at(n), [px, py] = n.parent ? at(n.parent) : [cx, cy]; g.moveTo(px, py); g.lineTo(x, y); }
       g.stroke(); g.globalAlpha = 1;
-      for (const n of tree.nodes) { const [x, y] = at(n), mine = touched.has(n.path), d = n.folder ? 4 : mine ? 5 : 2.2; g.fillStyle = mine ? GOLD : n.folder ? CORAL : TEXT; g.fillRect(x - d / 2, y - d / 2, d, d); }
+      for (const n of tree.nodes) { const [x, y] = at(n), mine = touched.has(n.path), d = n.folder ? 4 : mine ? 5 : 2.2; g.fillStyle = mine ? GOLD : n.folder ? theme.accent : TEXT; g.fillRect(x - d / 2, y - d / 2, d, d); }
     },
     // One square per review, newest last
     matrix(g, W, H) {
@@ -51,7 +51,7 @@ export function createDiagrams() {
     },
     pc(g, W, H) {
       const step = W / 60;
-      system.forEach((s, i) => { const x = W - (system.length - i) * step; g.fillStyle = '#4a4541'; g.fillRect(x, H - (s.ram / 100) * H, step - 0.8, 1.5); g.fillStyle = i === system.length - 1 ? CORAL : '#d9d4cb'; const h = Math.max(1, (s.cpu / 100) * H); g.fillRect(x, H - h, Math.max(1, step - 1.2), h); });
+      system.forEach((s, i) => { const x = W - (system.length - i) * step; g.fillStyle = '#4a4541'; g.fillRect(x, H - (s.ram / 100) * H, step - 0.8, 1.5); g.fillStyle = i === system.length - 1 ? theme.accent : theme.light; const h = Math.max(1, (s.cpu / 100) * H); g.fillRect(x, H - h, Math.max(1, step - 1.2), h); });
     },
     // Seconds between your message and each reply. The dots sit on a time line, tallest is slowest.
     replies(g, W, H) {
@@ -64,7 +64,7 @@ export function createDiagrams() {
     sent(g, W, H) {
       const list = mine().slice(-Math.floor(W / 5)), top = Math.max(1, ...list.map((m) => Math.sqrt(m.text.length)));
       g.fillStyle = LINE; g.fillRect(0, H / 2, W, 1);
-      list.forEach((m, i) => { const h = Math.max(3, (Math.sqrt(m.text.length) / top) * (H - 4)); g.fillStyle = i === list.length - 1 ? CORAL : '#d9d4cb'; g.fillRect(W - (list.length - i) * 5, (H - h) / 2, 3, h); });
+      list.forEach((m, i) => { const h = Math.max(3, (Math.sqrt(m.text.length) / top) * (H - 4)); g.fillStyle = i === list.length - 1 ? theme.accent : theme.light; g.fillRect(W - (list.length - i) * 5, (H - h) / 2, 3, h); });
     },
     // A little constellation in the sidebar: one group of stars per agent, bright when it's connected.
     mini(g, W, H) {
@@ -97,6 +97,7 @@ export function createDiagrams() {
   document.fonts.load('500 11px "JetBrains Mono"').then(() => Object.keys(views).forEach(paint));
 
   return {
+    recolor() { Object.keys(views).forEach(paint); },
     update(next) { state = next; lists(); Object.keys(views).forEach(paint); },
     system(s) { system = [...system, s].slice(-60); $('cpu').textContent = `${s.cpu}%`; $('ram').textContent = `${s.ram}%`; $('ram').title = `${s.usedGb} of ${s.totalGb} GB`; paint('pc'); },
     files({ files, more }) { tree = layout(files); $('map-count').textContent = files.length ? `${more ? 'first ' : ''}${files.length}` : ''; paint('map'); },

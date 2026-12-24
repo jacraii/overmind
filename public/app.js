@@ -1,4 +1,4 @@
-import { createStage, FORMS, SAYS, burst, count, dayKey, still } from '/stage.js';
+import { createStage, FORMS, mix, theme, SAYS, burst, count, dayKey, still } from '/stage.js';
 import { createDiagrams } from '/diagrams.js';
 
 const $ = (id) => document.getElementById(id);
@@ -105,7 +105,14 @@ function headline() {
   $('subline').textContent = `${state.project.name.toLowerCase()} · ${fps} fps · t+${clock.toFixed(1)}s`;
   $('readout').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
 }
-function pickForm(id) { stage.go(id); document.querySelectorAll('#forms button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.form === id)); if (state) headline(); }
+// The picture, panels and sidebar take on the scene's color. Chats and reviews keep theirs.
+function recolor(id) {
+  const accent = FORMS[id][2], css = (c) => `rgb(${c.map(Math.round).join(' ')})`;
+  theme.accent = accent; theme.light = css(mix(accent, '#ffffff', 0.55));
+  for (const box of [document.querySelector('main'), document.querySelector('.side')]) for (const [k, v] of [['--coral', accent], ['--line', css(mix('#1c1a19', accent, 0.2))], ['--panel', css(mix('#030303', accent, 0.045))], ['--soft', css(mix('#a39c93', accent, 0.3))]]) box.style.setProperty(k, v);
+  diagrams.recolor();
+}
+function pickForm(id) { recolor(id); stage.go(id); document.querySelectorAll('#forms button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.form === id)); if (state) headline(); }
 
 function drawRooms() {
   const real = state.agents.filter((a) => a.connected && !a.practice).length;
@@ -237,15 +244,16 @@ $('sound').onclick = () => {
   sound = !sound; flip('sound', sound);
   if (sound) { audio ??= new AudioContext(); audio.resume(); beep(440, 660, 880); say('Command center online.'); } else window.speechSynthesis?.cancel();
 };
-let cycle = false, cycled = 0;
+let cycle = false, cycled = 0, cuts = false;
 for (const id of ['labels', 'spin']) { flip(id, true); $(id).onclick = () => { stage.options[id] = !stage.options[id]; flip(id, stage.options[id]); stage.refresh(); }; }
-flip('sound', false); flip('cycle', false);
+flip('sound', false); flip('cycle', false); flip('cuts', false);
+$('cuts').onclick = () => { cuts = !cuts && !still.matches; cycled = 0; stage.options.quick = cuts; flip('cuts', cuts); };
 $('cycle').onclick = () => { cycle = !cycle; cycled = 0; flip('cycle', cycle); };
 const nextForm = () => { cycled = 0; pickForm(keys[(keys.indexOf(stage.form) + 1) % keys.length]); };
 $('stage').onclick = nextForm;
 $('forms').append(...keys.map((id) => el('button', { textContent: FORMS[id][0], data: { form: id }, onclick: () => { cycled = 0; pickForm(id); } })));
 pickForm(stage.form);
-setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || document.body.classList.contains('show')) && (cycled += 0.25) >= 9) nextForm(); } }, 250);
+setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || cuts || document.body.classList.contains('show')) && (cycled += 0.25) >= (cuts ? 1 : 9)) nextForm(); } }, 250);
 
 // The start-up letter. It names the agents that are really connected.
 function boot() {

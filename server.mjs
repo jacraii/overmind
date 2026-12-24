@@ -19,6 +19,7 @@ const FILES = {
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/diagrams.js': ['public/diagrams.js', 'text/javascript; charset=utf-8'],
   '/forms.js': ['public/forms.js', 'text/javascript; charset=utf-8'],
+  '/scenes.js': ['public/scenes.js', 'text/javascript; charset=utf-8'],
   '/points.js': ['public/points.js', 'text/javascript; charset=utf-8'],
   '/stage.js': ['public/stage.js', 'text/javascript; charset=utf-8'],
   '/grotesk.woff2': [path.join(FONTS, '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2'), 'font/woff2'],

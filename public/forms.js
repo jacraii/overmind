@@ -6,22 +6,28 @@ export const STATUS = { next: '#8f80ff', doing: '#e07b57', done: '#f3eee6' };
 export const GOLD = '#f5c451', CORAL = '#e07b57';
 export const TAU = Math.PI * 2;
 export const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Button, headline, and the color the screen takes on
 export const FORMS = {
-  brain: ['Brain', 'SECOND BRAIN'], sphere: ['Sphere', 'SHAPE OF A THOUGHT'], spark: ['Spark', 'FIRST SPARK'],
-  city: ['City', 'PARTICLE CITY'], ship: ['Ship', 'STORM SAILING'], field: ['Field', 'ORBITAL FIELD'],
-  layers: ['Network', 'SHARED CONTEXT'], ring: ['Words', 'WORD RING'], attractor: ['Orbit', 'CHAOTIC REASONING'],
-  knot: ['Knot', 'TREFOIL MANIFOLD'], clusters: ['Files', 'FILE CLUSTERS'], calendar: ['Calendar', 'TOKEN CALENDAR'],
+  brain: ['Brain', 'SECOND BRAIN', '#e07b57'], sphere: ['Sphere', 'SHAPE OF A THOUGHT', '#9a8cff'], spark: ['Spark', 'FIRST SPARK', '#f08a5a'], city: ['City', 'PARTICLE CITY', '#d3dade'],
+  swarm: ['Swarm', 'AGENT SWARM', '#ff4f78'], wheel: ['Code', 'CODE WHEEL', '#46e07a'], curtain: ['Threads', 'THREAD CURTAIN', '#45d6c8'], galaxy: ['Galaxy', 'SPIRAL MIND', '#f0a070'],
+  bubbles: ['Bubbles', 'AGENT WORLDS', '#8fe59a'], pillars: ['Pillars', 'LIGHT PILLARS', '#ff5fae'], helix: ['DNA', 'DOUBLE HELIX', '#ffa04a'], ship: ['Ship', 'STORM SAILING', '#8fc4c0'],
+  flock: ['Flock', 'FISH TO BIRDS', '#aebcff'], warp: ['Warp', 'LIGHT SPEED', '#a99cff'], cubes: ['Blocks', 'BLOCK CLUSTER', '#f0916a'], field: ['Field', 'ORBITAL FIELD', '#e58cff'],
+  wires: ['Wires', 'WIRED TOGETHER', '#5fe0b8'], tree: ['Tree', 'LIGHT TREE', '#c8f06a'], ring: ['Words', 'WORD RING', '#ff8f7d'], layers: ['Network', 'SHARED CONTEXT', '#e0a184'],
+  attractor: ['Orbit', 'CHAOTIC REASONING', '#e8906a'], diamonds: ['Layers', 'STACKED LIGHT', '#ff9050'], tesseract: ['4D cube', 'TESSERACT', '#ffa04a'], wave: ['Wave', 'CONFIDENCE WAVE', '#ffffff'],
+  gold: ['Garden', 'GOLDEN GARDEN', '#f5c451'], mobius: ['Twist', 'ONE-SIDED RING', '#4fd8c8'], arcs: ['Arcs', 'JUMP MAP', '#ff7a55'], ribbon: ['Ribbon', 'RISING RIBBON', '#ffab45'],
+  fan: ['Fan', 'DOT FAN', '#ffbf6a'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], fleet: ['Fleet', 'STORM FLEET', '#a8cbbd'], knot: ['Knot', 'TREFOIL MANIFOLD', '#9a8cff'],
+  clusters: ['Files', 'FILE CLUSTERS', '#f4b65a'], calendar: ['Days', 'TOKEN CALENDAR', '#ff8f63'],
 };
+/** The current scene's color, shared by the picture and the panels. */
+export const theme = { accent: CORAL, light: '#d9d4cb' };
 
 // Repeatable "random" numbers, so a form looks the same each time.
-const seeded = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+export const seeded = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 const known = new Map();
-const rgb = (hex) => { if (!known.has(hex)) known.set(hex, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))); return known.get(hex); };
-const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return x.map((v, i) => v + (y[i] - v) * t); };
-const grey = (v) => [v * 255, v * 252, v * 246];
-const blank = (n, more) => { const f = { p: new Float32Array(N * 3), c: new Uint8Array(N * 3).fill(240), n, size: 1.7, fit: 1, alpha: 1, tilt: 0.16, ...more }; f.set = (i, x, y, z, color) => { const j = i * 3; f.p[j] = x; f.p[j + 1] = y; f.p[j + 2] = z; if (color) { const c = typeof color === 'string' ? rgb(color) : color; f.c[j] = c[0]; f.c[j + 1] = c[1]; f.c[j + 2] = c[2]; } }; return f; };
-// Spare dots sit on top of the used ones, ready for a form that needs more.
-const rest = (f) => { for (let at = f.n * 3; at < N * 3; at *= 2) { f.p.copyWithin(at, 0, at); f.c.copyWithin(at, 0, at); } return f; };
+export const rgb = (hex) => { if (!known.has(hex)) known.set(hex, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))); return known.get(hex); };
+export const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return x.map((v, i) => v + (y[i] - v) * t); };
+export const grey = (v) => [v * 255, v * 252, v * 246];
+export const blank = (n, more) => { const f = { p: new Float32Array(n * 3), c: new Uint8Array(n * 3).fill(240), n, size: 1.7, fit: 1, alpha: 1, tilt: 0.16, ...more }; f.set = (i, x, y, z, color) => { const j = i * 3; f.p[j] = x; f.p[j + 1] = y; f.p[j + 2] = z; if (color) { const c = typeof color === 'string' ? rgb(color) : color; f.c[j] = c[0]; f.c[j + 1] = c[1]; f.c[j + 2] = c[2]; } }; return f; };
 const folderOf = (p) => p.split('/').slice(0, -1).join('/');
 
 export function sphere() {
@@ -30,7 +36,7 @@ export function sphere() {
     const n = i % f.n, y = 1 - (2 * (n + 0.5)) / f.n, k = Math.sqrt(1 - y * y), a = n * 2.39996 + r() * 0.1;
     f.set(i, Math.cos(a) * k, y, Math.sin(a) * k, y > 0.25 ? mix('#f4f1ec', '#5b4bff', (y - 0.25) / 0.6 > 1 ? 1 : (y - 0.25) / 0.6) : y < -0.4 ? mix('#f4f1ec', CORAL, Math.min(1, (-0.4 - y) / 0.4)) : '#f4f1ec');
   }
-  return rest(f);
+  return f;
 }
 
 export function brain(items) {
@@ -61,7 +67,7 @@ export function brain(items) {
     const at = ((n * 431 + 77) % 9000) * 3, x = f.p[at], y = f.p[at + 1], z = f.p[at + 2], color = rgb(item.status === 'done' ? '#ffe0b8' : STATUS[item.status]);
     for (let i = 0; i < f.n; i++) { const j = i * 3; if ((f.p[j] - x) ** 2 + (f.p[j + 1] - y) ** 2 + (f.p[j + 2] - z) ** 2 < 0.03) f.c.set(color, j); }
   });
-  return rest(f);
+  return f;
 }
 
 export function spark(rays) {
@@ -70,7 +76,7 @@ export function spark(rays) {
     const [a, l] = rays[i % rays.length], t = Math.pow(r(), 0.72), dust = r() < 0.14, w = (dust ? 0.17 : 0.075) * Math.sqrt(r()), b = r() * TAU, d = t * l * (dust ? 1.12 : 1), side = Math.cos(b) * w;
     f.set(i, Math.cos(a) * d - Math.sin(a) * side, -Math.sin(a) * d - Math.cos(a) * side, Math.sin(b) * w * 1.6, dust ? mix('#7a3d28', '#f5c451', r() * 0.6) : mix('#ffe9d6', CORAL, Math.min(1, t * 1.25 + r() * 0.2)));
   }
-  return rest(f);
+  return f;
 }
 
 const box = (out, x0, x1, y0, y1, z0, z1) => {
@@ -79,37 +85,54 @@ const box = (out, x0, x1, y0, y1, z0, z1) => {
   quad([x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]); quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]);
 };
 
-// One tower for every file, tallest downtown. The low blocks around them fill out the skyline.
+// A skyline seen from low down. Every file gets a lit tower; the dim buildings fill out the city.
 export function city(files, touched) {
-  const f = blank(N, { size: 1.25, alpha: 1, tilt: 0.52, fit: 0.98, level: 0.5 }), r = seeded(77), cells = [];
-  for (let gx = 0; gx < 23; gx++) for (let gz = 0; gz < 17; gz++) { const x = (gx - 11) * 0.1, z = (gz - 8) * 0.1; if (gx % 6 !== 5 && gz % 6 !== 5) cells.push({ x, z, far: Math.hypot(x, z * 1.2) + r() * 0.3 }); }
+  const f = blank(N, { size: 1.45, alpha: 1, tilt: 0.21, fit: 1.3, level: 1, sway: 0.3 }), r = seeded(77), cells = [], pitch = 0.17;
+  // Blocks of three with a street after each
+  for (let gx = -14; gx <= 14; gx++) for (let gz = -9; gz <= 5; gz++) { const x = gx * pitch + Math.floor(gx / 3) * 0.05 + 0.1, z = gz * pitch + Math.floor(gz / 3) * 0.06; if (r() < 0.93) cells.push({ x, z, far: Math.hypot(x * 0.75, z + 0.1) + r() * 0.3 }); }
   cells.sort((a, b) => a.far - b.far);
-  const list = files.slice(0, 150), base = -0.42, blocks = [];
+  const list = files.slice(0, 150), base = -0.62, blocks = [], solid = [], sums = [];
   f.towers = list.length; f.spots = [];
   cells.forEach((c, i) => {
-    const name = list[i], near = Math.max(0, 1.15 - c.far), h = name ? 0.28 + near * 0.62 * (0.45 + r()) + (r() < 0.16 ? 0.26 : 0) : 0.05 + r() * 0.34 * (0.35 + near), w = 0.036 + r() * 0.011, d = 0.036 + r() * 0.011, tone = name ? 0.62 + r() * 0.38 : 0.5 + r() * 0.42, mine = touched.has(name);
-    blocks.push({ ...c, w, d, h, tone, mine });
-    if (name && h > 0.4 && w > 0.045) blocks.push({ ...c, w: w * 0.55, d: d * 0.55, h: h + 0.09, tone: 1, mine });
-    if (name) f.spots.push({ name, at: [c.x, base + h, c.z], mine, h });
+    const name = list[i], mine = touched.has(name), back = Math.min(1, Math.max(0, (0.8 - c.z) / 2));
+    // Two downtowns with a dip between them, and a few towers far above the rest
+    const rise = Math.exp(-((c.x + 0.55) ** 2) / 0.22) + 0.8 * Math.exp(-((c.x - 0.95) ** 2) / 0.12), tall = r() ** 3, h = 0.05 + r() * 0.13 + back * (rise * (0.16 + tall * 0.68) + tall * 0.25) + (name ? 0.05 : 0), w = 0.045 + r() * 0.031, d = 0.045 + r() * 0.03;
+    const tone = Math.min(1, Math.max(0.1, (1.15 - c.z) / 0.8)) * Math.min(1, Math.max(0.2, (2.5 - Math.abs(c.x)) / 1.1)) * (0.5 + 0.5 * Math.min(1, (c.z + 2.1) / 1.2)) * (name ? 1.1 : 0.5 + r() * 0.5);
+    blocks.push({ x: c.x, z: c.z, w, d, y: base, h, tone, mine });
+    if (h > 0.4) { const u = 0.05 + r() * 0.08; blocks.push({ x: c.x, z: c.z, w: w * 0.68, d: d * 0.68, y: base + h, h: u, tone, mine }); if (r() < 0.6) blocks.push({ x: c.x, z: c.z, w: 0.004, d: 0.004, y: base + h + u, h: 0.06 + r() * 0.1, tone: 1, mine }); }
+    f.spots.push({ name, at: [c.x, base + h, c.z], mine, h: Math.abs(c.x) < 1.2 ? h : 0 });
   });
-  const solid = [], sums = []; let total = 0;
-  for (const b of blocks) { box(solid, b.x - b.w, b.x + b.w, base, base + b.h, b.z - b.d, b.z + b.d); total += (b.h * 4 + b.w * 2.5) * (0.5 + b.tone); sums.push(total); }
+  // Solid walls with a light side and a dark side, so every tower stands out from the next
+  const wall = (v, ...q) => { for (const k of [0, 1, 2, 0, 2, 3]) solid.push(...q[k], v, 0); };
+  let total = 0;
+  for (const b of blocks) {
+    const x0 = b.x - b.w, x1 = b.x + b.w, y0 = b.y, y1 = b.y + b.h, z0 = b.z - b.d, z1 = b.z + b.d, v = b.tone;
+    wall(v * 0.2, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); wall(v * 0.34, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); wall(v * 0.06, [x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]); wall(v * 0.5, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
+    total += (b.h + 0.06) * (b.w + 0.012) * (0.35 + b.tone); sums.push(total);
+  }
   f.solid = new Float32Array(solid);
   for (let i = 0; i < f.n; i++) {
-    if (i % 14 === 0) { const road = r() < 0.5, x = (r() * 2 - 1) * 1.2, z = (r() * 2 - 1) * 0.92; f.set(i, road ? (Math.round(x / 0.6 - 0.5) + 0.5) * 0.6 - 0.2 + (r() - 0.5) * 0.03 : x, base, road ? z : (Math.round(z / 0.6 - 0.5) + 0.5) * 0.6 + (r() - 0.5) * 0.03, grey(0.2 + r() * 0.25)); continue; }
+    if (i % 30 === 0) { const z = -1.6 + r() * 2.8, car = r() < 0.12; f.set(i, (r() * 2 - 1) * 2.4, base, z, grey((car ? 1 : 0.3 * r()) * Math.max(0.08, (1.2 - z) / 2.4))); continue; }
     const pick = r() * total; let lo = 0, hi = sums.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (sums[m] < pick) lo = m + 1; else hi = m; }
-    const b = blocks[lo], face = r(); let x, y, z, v = b.tone * (0.35 + r() * 0.65);
-    if (face < 0.12) { x = b.x + (r() * 2 - 1) * b.w; z = b.z + (r() * 2 - 1) * b.d; y = base + b.h; v *= 1.1; }
-    else if (face < 0.24) { const e = r() < 0.5, s = r() < 0.5 ? -1 : 1, q = r() < 0.5 ? -1 : 1; x = b.x + (e ? s : r() * 2 - 1) * b.w; z = b.z + (e ? r() * 2 - 1 : q) * b.d; y = base + (r() < 0.62 ? b.h : r() * b.h); v = b.tone * 1.25; }
-    else { const e = r() < 0.5, s = r() < 0.5 ? -1 : 1, pane = (Math.floor(r() * 6) + 0.2 + r() * 0.55) / 3 - 1, floor = 0.017; y = base + Math.min(b.h, (Math.floor((r() * b.h) / floor) + r() * 0.5) * floor); x = b.x + (e ? s : pane) * b.w; z = b.z + (e ? pane : s) * b.d; }
-    f.set(i, x, y, z, b.mine ? mix('#5a2a1a', '#ffb08c', Math.min(1, v)) : grey(Math.min(1, v)));
+    const b = blocks[lo], part = r(), side = (b.x > 0 ? -1 : 1) * (r() < 0.8 ? 1 : -1), u = r() * 2 - 1, edge = r() < 0.5 ? -1 : 1, up = r();
+    let x, y, z, v;
+    if (part < 0.1) { const along = r() < 0.6; x = b.x + (along ? u : edge) * b.w; z = b.z + (along ? edge : u) * b.d; y = b.y + b.h; v = 1.25; } // roof line
+    else if (part < 0.22) { x = b.x + edge * b.w; z = b.z + b.d; y = b.y + up * b.h; v = 0.45 + r() * 0.5; } // corners
+    else {
+      // Windows in rows, some rooms lit and some dark
+      const front = r() < 0.62, cols = Math.max(3, Math.round(b.w * 90)), col = Math.floor(r() * cols), row = Math.floor((up * b.h) / 0.021), at = ((col + 0.25 + r() * 0.5) / cols) * 2 - 1, room = Math.sin(row * 12.9 + col * 78.2 + b.x * 371 + b.z * 911);
+      y = b.y + Math.min(b.h, (row + 0.2 + r() * 0.5) * 0.021); x = b.x + (front ? at : side) * b.w; z = b.z + (front ? 1 : at) * b.d;
+      v = (room > 0.35 ? 0.95 + r() * 0.3 : room > -0.4 ? 0.4 : 0.14) * (front ? 1 : 0.8) * (0.55 + 0.45 * Math.min(1, up * 1.6));
+    }
+    v = Math.min(1, v * b.tone);
+    f.set(i, x, y, z, b.mine ? mix('#1c0d08', '#ffb08c', v) : grey(v));
   }
-  return rest(f);
+  return f;
 }
 
 // A two-masted sailing ship on rough water, painted in dots: sky first, then far sea, ship and near sea, so nearer dots cover farther ones.
-export function ship() {
-  const f = blank(N, { size: 2.6, alpha: 1, level: 1, tilt: 0.2, sway: 0.2, fit: 1.12, paint: true }), r = seeded(12), sky = 24000, far = 70000, near = 116000, sea = -0.52;
+export function ship(fleet = false) {
+  const f = blank(N, { size: 2.6, alpha: 1, level: 1, tilt: 0.2, sway: 0.2, fit: 1.12, paint: true }), r = seeded(12), sky = 24000, far = fleet ? 54000 : 70000, near = fleet ? 126000 : 116000, sea = -0.52;
   f.boat = [far, near, sky, sea];
   const dim = (c, v) => c.map((n) => Math.max(0, Math.min(255, n * v))), ramp = (list, t) => { const n = Math.max(0, Math.min(0.999, t)) * (list.length - 1), a = Math.floor(n); return mix(list[a], list[a + 1], n - a); };
   const edge = (x) => Math.min(1, Math.max(0, (2.25 - Math.abs(x)) / 0.9));
@@ -156,9 +179,16 @@ export function ship() {
   parts.push([7000, () => { const t = r(), v = r(), side = 0.09 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12)), x = 156 + t * 200 + (t < 0.15 ? v * 20 * (1 - t / 0.15) : 0) - (t > 0.9 ? v * 14 * ((t - 0.9) / 0.1) : 0), y = 317 - t * 9 + v * 19; return [...at([x, y], side), v > 0.2 && v < 0.29 ? mix('#a89c86', '#e6dcc6', r()) : v < 0.07 ? rgb(wood) : dim(rgb('#23252c'), 0.7 + r() * 0.7)]; }]);
   // Dots go in the order the parts were added, so later parts cover earlier ones
   const sum = parts.reduce((t, [n]) => t + n, 0); let k = far, seen = 0;
-  for (const [n, make] of parts) { seen += n; const end = far + Math.round((seen / sum) * (near - far)); for (; k < end; k++) { const [x, y, z, c] = make(); f.set(k, x, y, z, c); } }
-  f.spots = [{ name: 'ship / a', at: at([258, 130]), dir: 1, dy: -8 }, { name: 'bow / b', at: at([440, 277], 0.03), dir: 1, dy: -46 }];
-  return rest(f);
+  // Middle x, distance, size and how much haze is on it. The last ship is the nearest.
+  const ships = fleet ? [[-1.5, -1.9, 0.26, 0.5], [1.9, -1.7, 0.28, 0.45], [0.35, -1.5, 0.4, 0.3], [-1.05, -0.9, 0.44, 0.15], [1.25, -0.6, 0.6, 0.05], [-0.2, -0.05, 0.78, 0]] : [[0, 0, 1, 0]], room = ships.map(([, , size]) => size ** 1.6), whole = room.reduce((p, q) => p + q);
+  let start = far;
+  ships.forEach(([ox, oz, size, haze], n) => {
+    const stop = n === ships.length - 1 ? near : start + Math.round((room[n] / whole) * (near - far)); seen = 0;
+    for (const [w, make] of parts) { seen += w; const end = start + Math.round((seen / sum) * (stop - start)); for (; k < end; k++) { const [x, y, z, c] = make(); f.set(k, x * size + ox, sea + (y - sea) * size + (fleet ? 0.03 : 0), z * size + oz, c.map((v, i) => v + ([120, 110, 105][i] - v) * haze)); } }
+    start = stop;
+  });
+  if (fleet) f.facts = [['ships', 6]]; f.spots = fleet ? [] : [{ name: 'ship / a', at: at([258, 130]), dir: 1, dy: -8 }, { name: 'bow / b', at: at([440, 277], 0.03), dir: 1, dy: -46 }];
+  return f;
 }
 
 /** How the ship rocks. The graphics card does the same sum for the dots. */
@@ -171,7 +201,7 @@ export function field() {
     const n = i % lines, t = r() * TAU, wave = 1 + 0.05 * Math.sin(n * 1.9), a = (n / lines) * TAU + t * 0.55 + Math.sin(t * 2) * 0.1, tube = 0.5 * wave, d = 0.56 + Math.cos(t) * tube, inner = Math.max(0, 1 - (d - 0.05) / 0.42);
     f.set(i, Math.cos(a) * d, Math.sin(t) * 0.7 * wave, Math.sin(a) * d, inner > 0.5 ? mix('#c06bff', '#ffffff', (inner - 0.5) * 1.7 * r()) : mix(Math.sin(t) > 0 ? '#8b4dff' : '#ff3f7f', '#ff86c0', r() * 0.6));
   }
-  return rest(f);
+  return f;
 }
 
 // The project's own words wrapped around a ring: files, board items, decisions and recent activity.
@@ -200,7 +230,7 @@ export function ring(state, files) {
   }
   f.solid = new Float32Array(mesh);
   for (let i = 0; i < f.n; i++) { const p = at(r() * TAU, r() * TAU), k = 1.03 + r() * 0.12; f.set(i, p[0] * k, p[1] * k, p[2] * k, mix('#6b655e', '#ffffff', r())); }
-  return rest(f);
+  return f;
 }
 
 export const lorenz = (() => {
@@ -213,7 +243,7 @@ export function attractor() {
   const f = blank(24000, { size: 1, sway: 0.42, fit: 0.86, alpha: 0.42 }), tones = ['#cfc8bf', '#8a7dff', '#e08f64', '#a39c93', '#f0b090'], r = seeded(3);
   for (let i = 0; i < f.n; i++) { const n = r() * (lorenz.length - 2), a = Math.floor(n), t = n - a, p = lorenzAt(lorenz[a].map((v, k) => v + (lorenz[a + 1][k] - v) * t)); f.set(i, ...p, tones[Math.floor(a / 200) % 5]); }
   f.lines = Array.from({ length: 30 }, (_, n) => ({ color: tones[n % 5], alpha: 0.5, pts: lorenz.slice(n * 200, n * 200 + 201).map(lorenzAt) }));
-  return rest(f);
+  return f;
 }
 
 export function knot() {
@@ -226,7 +256,7 @@ export function knot() {
     f.set(i, ...p.map((n, k) => n + (n1[k] * Math.cos(a) + n2[k] * Math.sin(a)) * 0.25), s < strands / 2 ? mix('#6a5cff', '#f4f1ec', w) : mix('#f4f1ec', '#e8794f', w));
   }
   f.marks = [0, 1, 2].map((k) => at((k * TAU) / 3 + 0.55));
-  return rest(f);
+  return f;
 }
 
 // One cluster for every file. Files an agent changed sit in the middle in coral.
@@ -239,7 +269,7 @@ export function clusters(files, touched) {
     f.set(i, x + Math.cos(b) * s, y + Math.sin(b) * s, u * space * 0.7, !list.length ? '#3a3632' : mix(mine ? CORAL : warm[folders.indexOf(folderOf(list[k])) % warm.length], '#ffffff', r() * 0.3));
     if (i < n && list.length) f.spots[k] = { name: list[k], at: [x, y, 0], mine };
   }
-  return rest(f);
+  return f;
 }
 
 // This year, a quarter on each row. A day lights up when tokens were used in this app.
@@ -250,7 +280,7 @@ export function calendar(days) {
   const place = Array.from({ length }, (_, d) => { const date = new Date(year, 0, 1 + d), q = Math.floor(date.getMonth() / 3), start = new Date(year, q * 3, 1), n = Math.round((date - start) / 864e5) + ((start.getDay() + 6) % 7); return { date, q, key: dayKey(date), x: -1.12 + (Math.floor(n / 7) + 0.5) * (2.24 / 14), y: f.boxes[q] - 0.07 - (n % 7) * 0.05 }; });
   for (const { date, q, key, x, y } of place) { if (date.getDate() === 1) f.labels.push({ text: date.toLocaleDateString('en-US', { month: 'short' }), at: [x - 0.03, f.boxes[q] + 0.03, 0] }); if (key === now) f.today = [x, y, 0]; }
   for (let i = 0; i < f.n; i++) { const d = i % length, { x, y, key } = place[d], today = key === now, w = today || sums[d] ? 0.058 : 0.04, h = today || sums[d] ? 0.019 : 0.012; f.set(i, x + (r() * 2 - 1) * w, y + (r() * 2 - 1) * h, 0, today ? '#ffffff' : sums[d] ? mix('#b98b6c', '#ff8f63', sums[d] / top) : grey(0.16 + r() * 0.14)); }
-  return rest(f);
+  return f;
 }
 
 // What agents share: everything on the left feeds the board, and every agent reads the board.
@@ -264,5 +294,5 @@ export function layers(state, files) {
   const all = [...f.left, ...f.mid, ...f.right];
   for (let i = 0; i < f.n; i++) f.set(i, ...all[i % all.length], '#ffffff');
   f.links = f.left.length * f.mid.length + f.mid.length * f.right.length;
-  return rest(f);
+  return f;
 }
