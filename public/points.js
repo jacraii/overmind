@@ -3,7 +3,7 @@ import { createSea } from '/sea.js';
 export const MAX = 170000, DENSE = 500000;
 const VERT = `precision highp float;
 attribute vec3 a, b, ca, cb; attribute float i;
-uniform float kindA, kindB, ease, morph, S, d, size, na, nb, k, heat, t, alpha, level; uniform vec2 o, R; uniform vec4 rot, boatA, boatB;
+uniform float kindA, kindB, ease, morph, S, d, size, na, nb, k, heat, t, alpha, level, blast; uniform vec2 o, R; uniform vec4 rot, boatA, boatB;
 varying vec4 col;
 // Rocks the ship and moves the waves. boat: first ship dot, first dot after it, first sea dot, sea level.
 vec3 sail(vec3 p, vec4 boat) {
@@ -18,6 +18,7 @@ vec3 act(vec3 p, float kind, out float glow) {
   if (kind > 1.5 && kind < 2.5) glow = .62 + 1.1 * pow(.5 + .5 * sin(p.y * 4. + t * 2.6 + p.x * 1.7), 6.);
   if (kind > 2.5 && kind < 3.5) return p + vec3(sin(t * .7 + p.z * 5.) * .05, sin(t * 1.4 + p.x * 3. + p.z * 7.) * .022, 0.);
   if (kind > 3.5 && kind < 4.5) return p + vec3(sin(p.y * 3. + t * 1.1) * .018, sin(p.x * 3.4 - t * 1.5) * .03, 0.);
+  if (kind > 7.5) { glow = .8 + 1.5 * pow(max(0., cos(p.x * 1.5 - t * 1.9)), 28.); return p; } // a light sweeping over the name
   if (kind > 6.5) {
     // City: every eighth dot is a car, and anything below the street is a reflection on the water
     if (mod(i, 8.) < .5) { float way = mod(i, 32.) < 16. ? -1. : 1., v = way * t * (.05 + .035 * mod(floor(i / 32.), 3.)); return mod(i, 16.) > 7.5 ? vec3(mod(p.x + 2.8 + v, 5.6) - 2.8, p.yz) : vec3(p.xy, mod(p.z + 1.9 + v, 2.36) - 1.9); }
@@ -35,11 +36,20 @@ vec3 act(vec3 p, float kind, out float glow) {
 }
 void main() {
   float ga, gb; vec3 pa = act(sail(a, boatA), kindA, ga), pb = act(sail(b, boatB), kindB, gb), p = mix(pa, pb, ease) * (1. + sin(i * 12.9 + t * 9.) * heat);
-  float sw = sin(morph * 3.14159) * .2 * sin(i * 1.7), X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x, z = p.y * rot.w + Z * rot.z, q = 1. / (1. - z * k);
+  float mixed = ease, bang = 0.; vec3 hot = vec3(1., .42, .16);
+  if (blast > .5 && morph < 1.) {
+    // Everything falls into one point, blows apart, then gathers into the next shape
+    float a = 6.28318 * fract(mod(i, 1021.) * .618034), h = fract(mod(i, 1447.) * .754878) * 2. - 1., r = fract(mod(i, 1999.) * .56984), pick = mod(i, 20.), far = .7 + .6 * r * r, u = max(0., morph - .14); float hue = mod(i, 211.); hot = hue < 95. ? vec3(1., .4, .14) : hue < 150. ? vec3(1., .22, .5) : hue < 185. ? vec3(.62, .36, 1.) : vec3(.25, .75, 1.);
+    if (pick < 5.) { h *= .03; far = 1.5 + .3 * r; } else if (pick < 13.) { float id = mod(i, 211.); a = 6.28318 * fract(id * .618034); h = fract(id * .754878) * 2. - 1.; far = .1 + 2.1 * r; }
+    float w = sqrt(1. - h * h); vec3 way = vec3(cos(a) * w, h, sin(a) * w); if (pick < 5.) way.y += way.x * .3;
+    float fall = min(1., morph / .14); mixed = smoothstep(.44, .88, morph + (r - .5) * .12);
+    p = morph < .14 ? pa * (1. - fall * fall * fall) : mix(way * far * (1. - exp(-u * 9.)) * (1. + u * .35), pb, mixed); bang = morph < .14 ? fall * fall * .5 : (1. - mixed) * exp(-u * 3.4);
+  }
+  float sw = blast > .5 ? 0. : sin(morph * 3.14159) * .2 * sin(i * 1.7), X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x, z = p.y * rot.w + Z * rot.z, q = 1. / (1. - z * k);
   vec2 at = vec2(o.x + (X + sw) * S * q, o.y - (p.y * rot.z - Z * rot.w + sw * cos(i)) * S * q);
   gl_Position = vec4(at.x / R.x * 2. - 1., 1. - at.y / R.y * 2., -z * .3, 1.);
   gl_PointSize = max(1., size * d * (.95 + z * .3) * q);
-  col = vec4(mix(ca, cb, ease), mix(step(i, na), step(i, nb), ease) * mix(clamp(.55 + z * .55, .08, 1.), 1., level) * alpha * mix(ga, gb, ease));
+  col = vec4(mix(mix(ca, cb, mixed), mix(hot, vec3(1., .95, .85), bang * bang * bang), min(1., bang * 2.6)), mix(step(i, na), step(i, nb), mixed) * mix(clamp(.55 + z * .55, .08, 1.), 1., level) * alpha * mix(ga, gb, mixed) * (1. + bang * .8));
 }`;
 const FRAG = 'precision mediump float; varying vec4 col; void main() { gl_FragColor = col; }';
 const MESH_VERT = `precision highp float;
@@ -117,7 +127,7 @@ export function createPoints(canvas) {
       gl.useProgram(dots.p); common(dots); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, form.paint ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
       gl.uniform4fv(dots.u.boatA, prev.boat ?? [0, 0, 0, 0]); gl.uniform4fv(dots.u.boatB, form.boat ?? [0, 0, 0, 0]);
       const lerp = (key) => prev[key] + (form[key] - prev[key]) * v.ease;
-      for (const [name, value] of Object.entries({ kindA: prev.kind ?? 0, kindB: form.kind ?? 0, ease: v.ease, morph: v.morph, d: v.d, size: lerp('size') * (form.paint ? Math.max(0.8, v.S / 235) : 1), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 6000, alpha: lerp('alpha') * veil, level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
+      for (const [name, value] of Object.entries({ kindA: prev.kind ?? 0, kindB: form.kind ?? 0, ease: v.ease, morph: v.morph, blast: v.blast ? 1 : 0, d: v.d, size: lerp('size') * (form.paint ? Math.max(0.8, v.S / 235) : 1), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 6000, alpha: lerp('alpha') * veil, level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
       feed(dots, 'a', A.p, 3); feed(dots, 'b', B.p, 3); feed(dots, 'ca', A.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'cb', B.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'i', order, 1);
       gl.drawArrays(gl.POINTS, 0, Math.max(prev.n, form.n));
       for (const n of ['a', 'b', 'ca', 'cb', 'i']) gl.disableVertexAttribArray(dots.at(n));

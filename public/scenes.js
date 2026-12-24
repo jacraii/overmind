@@ -259,3 +259,24 @@ export function duet(tasks) {
   for (const [status, [x, y, color, kind]] of Object.entries(at)) tasks.filter((t) => t.status === status).slice(-3).forEach((t, i) => boxed.push({ kind, name: t.title, color, at: [x, y - (status === 'new' ? i * 0.24 : i * -0.24), 0] }));
   return compose(120000, { size: 1.3, alpha: 0.8, tilt: 0.02, flat: true, kind: 2, fit: 0.76, boxed, notes: [{ t: 'duet', at: [-1.5, 0.36, 0] }, { t: 'github', at: [0.1, 0.96, 0] }, { t: 'this computer', at: [1.86, -0.3, 0] }], facts: [['waiting', num('new')], ['working', num('working')], ['to check', num('finished')]] }, 64, parts);
 }
+
+/** The name built out of dots, with the starburst above it. The recordings end on this. */
+export function logo(rays) {
+  const f = blank(170000, { size: 1.6, alpha: 0.95, tilt: 0.05, bob: 0.03, fit: 1, level: 1, sway: 0.2, kind: 8 }), r = seeded(31), W = 1600, H = 340, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.font = `800 270px ${getComputedStyle(document.documentElement).getPropertyValue('--title') || 'sans-serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('overmind', W / 2, H / 2, W - 60);
+  const px = g.getImageData(0, 0, W, H).data, on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 128, inside = [], edge = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on(x, y)) (on(x - 5, y) && on(x + 5, y) && on(x, y - 5) && on(x, y + 5) ? inside : edge).push([x, y]);
+  const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), white = [255, 255, 255], span = 1.04, colors = ['#ff7a3c', '#ff4f8b', '#a865ff', '#3fc8ff'];
+  for (let i = 0; i < f.n; i++) {
+    const k = r();
+    if (k < 0.72 && edge.length) {
+      const rim = r() < 0.45, [x, y] = (rim ? edge : inside)[Math.floor(r() * (rim ? edge : inside).length)], X = ((x + r()) / W * 2 - 1) * span, Y = ((H / 2 - y - r()) / (W / 2)) * span, back = r() < 0.3, z = back ? -r() * 0.07 : 0.02;
+      f.set(i, X, Y - 0.12, z, dim(blend(ramp(colors, X / span / 2 + 0.5), white, rim && !back ? 0.5 : 0.05), back ? 0.1 : rim ? 0.42 : 0.17));
+    } else if (k < 0.87) {
+      const [a, l] = rays[Math.floor(r() * rays.length)], d = Math.sqrt(r()) * l * 0.27, w = (r() * 2 - 1) * 0.019, z = (r() - 0.5) * 0.06;
+      f.set(i, Math.cos(a) * d - Math.sin(a) * w, 0.42 - Math.sin(a) * d - Math.cos(a) * w, z, dim(blend([255, 112, 62], [255, 190, 150], r() * 0.4), 0.13 + r() * 0.12));
+    } else if (k < 0.95 && edge.length) { const [x, y] = inside[Math.floor(r() * inside.length)], X = (x / W * 2 - 1) * span, down = 0.03 + ((y - 20) / W) * -span * 1.2 + 0.24; f.set(i, X + gauss(r) * 0.004, -0.28 - Math.max(0, down) + gauss(r) * 0.004, 0, dim(ramp(colors, X / span / 2 + 0.5), 0.22 * Math.max(0.05, 1 - down * 3.4))); } // reflection
+    else f.set(i, (r() * 2 - 1) * 2.2, (r() * 2 - 1) * 1.9, (r() - 0.5) * 2, dim(ramp(colors, r()), 0.15 + r() * 0.5));
+  }
+  return f;
+}

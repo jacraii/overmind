@@ -236,3 +236,4 @@ body.film .stage.sea :is(h1, h2, p, dl, #headline, #subline, #readout, #rec) { t
 body.film .tabs, body.film .side { display: none; } body.film main { position: fixed; inset: 0; margin: 0; padding: 0; } body.film .stage { height: 100%; max-height: none; min-height: 0; margin: 0; }
 body.film #boot-burst { translate: 34vmin 0; }
 body.glass.film .stage::before { opacity: 0; transition: none; }
+body.finale .stage :is(.title, #readout) { display: none; }

@@ -25,6 +25,7 @@ const FILES = {
   '/windows.js': ['public/windows.js', 'text/javascript; charset=utf-8'],
   '/painting.jpg': ['public/painting.jpg', 'image/jpeg'],
   '/glass.jpg': ['public/glass.jpg', 'image/jpeg'],
+  '/story.m4a': ['public/story.m4a', 'audio/mp4'],
   '/diagrams.js': ['public/diagrams.js', 'text/javascript; charset=utf-8'],
   '/forms.js': ['public/forms.js', 'text/javascript; charset=utf-8'],
   '/scenes.js': ['public/scenes.js', 'text/javascript; charset=utf-8'],
