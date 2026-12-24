@@ -16,7 +16,7 @@ export const FORMS = {
   wires: ['Wires', 'WIRED TOGETHER', '#5fe0b8'], tree: ['Tree', 'LIGHT TREE', '#c8f06a'], ring: ['Words', 'WORD RING', '#ff8f7d'], layers: ['Network', 'SHARED CONTEXT', '#e0a184'],
   attractor: ['Orbit', 'CHAOTIC REASONING', '#e8906a'], diamonds: ['Layers', 'STACKED LIGHT', '#ff9050'], tesseract: ['4D cube', 'TESSERACT', '#ffa04a'], wave: ['Wave', 'CONFIDENCE WAVE', '#ffffff'],
   gold: ['Garden', 'GOLDEN GARDEN', '#f5c451'], mobius: ['Twist', 'ONE-SIDED RING', '#4fd8c8'], arcs: ['Arcs', 'JUMP MAP', '#ff7a55'], ribbon: ['Ribbon', 'RISING RIBBON', '#ffab45'],
-  fan: ['Fan', 'DOT FAN', '#ffbf6a'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], fleet: ['Fleet', 'STORM FLEET', '#a8cbbd'], knot: ['Knot', 'TREFOIL MANIFOLD', '#9a8cff'],
+  fan: ['Fan', 'DOT FAN', '#ffbf6a'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], hole: ['Black hole', 'EVENT HORIZON', '#ffb468'], knot: ['Knot', 'TREFOIL MANIFOLD', '#9a8cff'],
   clusters: ['Files', 'FILE CLUSTERS', '#f4b65a'], calendar: ['Days', 'TOKEN CALENDAR', '#ff8f63'], duet: ['Duet', 'DUET LINK', '#5fe3d0'],
 };
 /** The current scene's color, shared by the picture and the panels. */
@@ -136,7 +136,7 @@ export function city(files, touched) {
 
 // The dots for the ship scenes. They gather into sky, sea and ships, then the detailed picture in sea.js takes over.
 export function voyage(ships = VOYAGE) {
-  const f = blank(N, { size: 2.6, alpha: 1, level: 1, tilt: -0.058, bob: 0.007, sway: 0.17, fit: 1.2, paint: true, scene: ships }), r = seeded(12), sky = 34000, far = 78000, near = 132000;
+  const f = blank(N, { size: 1.9, alpha: 1, level: 1, tilt: -0.058, bob: 0.007, sway: 0.17, fit: 1.2, paint: true, scene: ships }), r = seeded(12), sky = 34000, far = 78000, near = 132000;
   f.boat = [far, near, sky, SEA];
   const ramp = (list, t) => { const n = Math.max(0, Math.min(0.999, t)) * (list.length - 1), a = Math.floor(n); return mix(list[a], list[a + 1], n - a); };
   for (let k = 0; k < sky; k++) { const h = r() ** 1.5; f.set(k, (r() * 2 - 1) * 11, -0.1 + h * 4.6, -14, ramp(['#4a4b5e', '#d3a67e', '#8a7a7c', '#6a6172', '#3d3a4c'], h * 1.15 + (r() - 0.5) * 0.08)); }

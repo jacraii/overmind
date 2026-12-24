@@ -18,6 +18,12 @@ vec3 act(vec3 p, float kind, out float glow) {
   if (kind > 1.5 && kind < 2.5) glow = .62 + 1.1 * pow(.5 + .5 * sin(p.y * 4. + t * 2.6 + p.x * 1.7), 6.);
   if (kind > 2.5 && kind < 3.5) return p + vec3(sin(t * .7 + p.z * 5.) * .05, sin(t * 1.4 + p.x * 3. + p.z * 7.) * .022, 0.);
   if (kind > 3.5 && kind < 4.5) return p + vec3(sin(p.y * 3. + t * 1.1) * .018, sin(p.x * 3.4 - t * 1.5) * .03, 0.);
+  if (kind > 5.5) {
+    // Black hole: the disk orbits, faster close in, and shines on the side coming toward you. Light bent around the hole has z = 0.
+    if (p.z == 0.) { float l = length(p.xy); glow = l > 1. ? 1. : mix(1.5, .6, .5 + .5 * p.x / l) * (.8 + .3 * sin(atan(p.y, abs(p.x)) * 5. - t * 1.6 + l * 60.)); return p; }
+    float l = length(p.xz), r = t * .3 / pow(l, 1.5), c = cos(r), s = sin(r); vec3 q = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
+    glow = mix(1.7, .38, .5 + .5 * q.x / l) * (q.z < 0. ? smoothstep(.42, .66, abs(q.x)) : 1.); return q;
+  }
   if (kind > 4.5) { float r = t * .07, c = cos(r), s = sin(r); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
   return p;
 }
@@ -79,6 +85,8 @@ export function createPoints(canvas) {
 
   return {
     get lost() { return lost; },
+    /** Makes the ship's dots ahead of time, so the first look at it doesn't stutter. */
+    warm() { if (sea === undefined) sea = createSea(gl, build, buffer); sea?.sprinkle(); },
     draw(v, prev, form) {
       const w = Math.round(v.W * v.d), h = Math.round(v.H * v.d);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
