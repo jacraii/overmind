@@ -8,7 +8,7 @@ const gauss = (r) => (r() + r() + r() + r() - 2) * 0.87;
 function compose(n, opts, seed, parts) {
   const f = blank(n, opts), r = seeded(seed), sums = []; let total = 0;
   for (const [w] of parts) sums.push(total += w);
-  for (let i = 0; i < n; i++) { const pick = r() * total; let lo = 0, hi = sums.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (sums[m] < pick) lo = m + 1; else hi = m; } f.set(i, ...parts[lo][1](r)); }
+  for (let i = 0; i < f.n; i++) { const pick = r() * total; let lo = 0, hi = sums.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (sums[m] < pick) lo = m + 1; else hi = m; } f.set(i, ...parts[lo][1](r)); }
   return f;
 }
 const line = (a, b, color, w = 0.004, weight = 1) => [Math.hypot(...a.map((v, k) => v - b[k])) * weight, (r) => { const t = r(); return [...a.map((v, k) => v + (b[k] - v) * t + (r() - 0.5) * w), typeof color === 'function' ? color(t, r) : color]; }];

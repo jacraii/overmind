@@ -1,5 +1,5 @@
 // The shapes the dots can take. Network, city, ring, files and calendar are built from the app's records; the rest are for looks.
-import { MAX as N } from '/points.js';
+import { DENSE, MAX as N } from '/points.js';
 import { MAT, SEA, SUN, VOYAGE, shipMesh } from '/sea.js';
 
 export const COLORS = { claude: '#e07b57', astra: '#8f80ff', practice: '#b9b4aa', user: '#ffffff', duet: '#5fe3d0' };
@@ -28,7 +28,10 @@ const known = new Map();
 export const rgb = (hex) => { if (!known.has(hex)) known.set(hex, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))); return known.get(hex); };
 export const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return x.map((v, i) => v + (y[i] - v) * t); };
 export const grey = (v) => [v * 255, v * 252, v * 246];
-export const blank = (n, more) => { const f = { p: new Float32Array(n * 3), c: new Uint8Array(n * 3).fill(240), n, size: 1.7, fit: 1, alpha: 1, tilt: 0.16, ...more }; f.set = (i, x, y, z, color) => { const j = i * 3; f.p[j] = x; f.p[j + 1] = y; f.p[j + 2] = z; if (color) { const c = typeof color === 'string' ? rgb(color) : color; f.c[j] = c[0]; f.c[j + 1] = c[1]; f.c[j + 2] = c[2]; } }; return f; };
+// The top 12 reel draws its scenes with far more dots, each one finer and fainter so the picture stays clear
+let dense = false;
+export const densely = (fn) => { dense = true; try { return fn(); } finally { dense = false; } };
+export const blank = (count, more) => { const n = dense ? DENSE : count, extra = count / n; if (dense) more = { ...more, size: Math.max(1, (more.size ?? 1.7) * 0.85), alpha: (more.alpha ?? 1) * extra ** 0.28 }; const f = { p: new Float32Array(n * 3), c: new Uint8Array(n * 3).fill(240), n, size: 1.7, fit: 1, alpha: 1, tilt: 0.16, ...more }; f.set = (i, x, y, z, color) => { const j = i * 3; f.p[j] = x; f.p[j + 1] = y; f.p[j + 2] = z; if (color) { const c = typeof color === 'string' ? rgb(color) : color; f.c[j] = c[0]; f.c[j + 1] = c[1]; f.c[j + 2] = c[2]; } }; return f; };
 const folderOf = (p) => p.split('/').slice(0, -1).join('/');
 
 export function sphere() {

@@ -49,7 +49,7 @@ export function createStage(canvas, under) {
   // Shapes that never change are kept, so switching back to them is instant.
   const once = {}, keep = (id, fn) => () => (once[id] ??= fn());
   const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, diamonds: X.diamonds, cubes: X.cubes, tesseract: X.tesseract, arcs: X.arcs, fan: X.fan, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, mobius: X.mobius, earth: X.earth, fleet: () => F.voyage(FLEET) };
-  let step = 0, held = 0, filming = false, shot = 0; const smoother = (t) => { const n = Math.min(1, t); return n * n * (3 - 2 * n); };
+  let step = 0, held = 0, filming = false, shot = 0, reel = null, zoom = 1; const smoother = (t) => { const n = Math.min(1, t); return n * n * (3 - 2 * n); };
   const make = {
     ...Object.fromEntries(Object.entries(scenes).map(([id, fn]) => [id, keep(id, fn)])), swarm: () => X.swarm(state), duet: () => X.duet(state.duet?.tasks ?? []), wires: () => X.wires(state, files), flock: () => (once[`flock${step}`] ??= X.flock(step)),
     brain: () => F.brain(state?.project.board.items ?? []), sphere: keep('sphere', F.sphere), spark: keep('spark', () => F.spark(RAYS)), ship: keep('ship', () => F.voyage()), field: keep('field', F.field), attractor: keep('attractor', F.attractor), knot: keep('knot', F.knot),
@@ -57,10 +57,14 @@ export function createStage(canvas, under) {
   };
   const touched = () => new Set(Object.values(state?.project.rooms ?? {}).flat().flatMap((m) => m.files ?? []).map((p) => p.replaceAll('\\', '/')));
 
+  // The reel's scenes, made ahead so nothing stutters while it's being recorded. The ships and the network draw their own detail.
+  const FINE = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, field: F.field, brain: make.brain, city: make.city, swarm: make.swarm, wires: make.wires };
+  const made = (id) => reel?.[id] ?? make[id]();
+
   function draw(dt) {
     const { W, H } = view;
     if (!W || !H || !state) return;
-    clock += dt; if (filming) shot += dt; morph = still.matches ? 1 : Math.min(1, morph + dt / (options.quick ? 0.35 : filming && form.scene ? 5 : 1.5));
+    clock += dt; if (filming) { shot += dt; zoom += ((reel ? 0.94 + 0.16 * smoother(shot / 6) : 1) - zoom) * Math.min(1, dt * 2); } morph = still.matches ? 1 : Math.min(1, morph + dt / (options.quick ? 0.35 : filming && form.scene ? (reel ? 2.6 : 5) : 1.5));
     // Fish, then a swarm, then birds
     if (form.hold && !still.matches && (held += dt) > form.hold) { step = (step + 1) % 3; rebuild(name, true); }
     canvas.parentElement.classList.toggle('sea', !!form.scene);
@@ -71,7 +75,7 @@ export function createStage(canvas, under) {
     else if (options.spin) turn += dt * (0.22 + heat * 0.5);
 
     g.clearRect(0, 0, W, H);
-    const cx = W / 2, cy = H * (W < 480 ? 0.54 : 0.49), S = Math.min(W * 0.4, H * 0.41) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease) * (filming ? 0.8 + 0.3 * smoother(shot / 16) : 1), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * (form.bob ?? 0.05)), lens = form.flat ? 0 : 0.2;
+    const cx = W / 2, cy = H * (W < 480 ? 0.54 : 0.49), S = Math.min(W * 0.4, H * 0.41) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease) * (reel && filming ? zoom : filming ? 0.8 + 0.3 * smoother(shot / 16) : 1), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * (form.bob ?? 0.05)), lens = form.flat ? 0 : 0.2;
     const s = Math.sin(turn), c = Math.cos(turn), st = Math.sin(tilt), ct = Math.cos(tilt);
     const at = ([x, y, z]) => { const X = x * c - z * s, Z = x * s + z * c; const d = y * st + Z * ct, q = 1 / (1 - d * lens); return [cx + X * S * q, cy - (y * ct - Z * st) * S * q, d]; };
     const spot = (i) => at([form.p[i * 3], form.p[i * 3 + 1], form.p[i * 3 + 2]]);
@@ -227,7 +231,7 @@ export function createStage(canvas, under) {
 
   function rebuild(next, animate) {
     if (!state) return;
-    prev = animate ? form : null; held = 0; if (next !== name) step = 0; form = make[next](); prev ??= form; name = next; cache = null; morph = animate ? 0 : 1;
+    prev = animate ? form : null; held = 0; if (next !== name) step = 0; form = made(next); prev ??= form; name = next; cache = null; morph = animate ? 0 : 1;
     // The network uses the full width, so its dots have to be placed to match.
     if (form.wide) { const k = (view.W * 0.46) / (Math.min(view.W * 0.4, view.H * 0.41) || 1); for (let i = 0; i < form.p.length; i += 3) form.p[i] *= k; }
     if (still.matches) draw(0);
@@ -237,7 +241,9 @@ export function createStage(canvas, under) {
     options,
     get form() { return name; },
     go: (next) => next !== name && rebuild(next, true),
-    film(on) { filming = on; shot = 0; },
+    film(on) { filming = on; shot = 0; if (!on) reel = null; },
+    /** Makes the reel's scenes one at a time. Resolves to false if `wanted` stops being true. */
+    async prepare(ids, wanted) { const all = {}; for (const id of ids) { await new Promise((r) => setTimeout(r, 30)); if (!wanted()) return false; if (id === 'fleet' || id === 'ship') make[id](); else if (FINE[id]) all[id] = F.densely(FINE[id]); } reel = all; return true; },
     refresh: () => still.matches && draw(0),
     cpu(v) { cpu = v; },
     files(list) { files = list; if (['clusters', 'layers', 'city', 'ring', 'wires'].includes(name)) rebuild(name, !form.wide); },

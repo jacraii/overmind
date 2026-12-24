@@ -1,6 +1,6 @@
 // Draws the dots on the graphics card, plus two kinds of surface: plain ones that hide what's behind them, and the ring of words.
 import { createSea } from '/sea.js';
-export const MAX = 170000;
+export const MAX = 170000, DENSE = 500000;
 const VERT = `precision highp float;
 attribute vec3 a, b, ca, cb; attribute float i;
 uniform float kindA, kindB, ease, morph, S, d, size, na, nb, k, heat, t, alpha, level; uniform vec2 o, R; uniform vec4 rot, boatA, boatB;
@@ -57,13 +57,15 @@ export function createPoints(canvas) {
   let dots, mesh;
   try { dots = build(VERT, FRAG); mesh = build(MESH_VERT, MESH_FRAG); } catch { return null; }
   const buffer = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
-  const order = buffer(Float32Array.from({ length: MAX }, (_, i) => i)), kept = new Map();
+  const order = buffer(Float32Array.from({ length: DENSE }, (_, i) => i)), kept = new Map();
   // Every form gets the same number of dots here, so any form can turn into any other. Spare dots sit on top of the used ones.
-  const fill = (from, Type) => { const all = new Type(MAX * 3); all.set(from); for (let at = from.length; at < all.length; at *= 2) all.copyWithin(at, 0, at); return all; };
+  const fill = (from, Type, room) => { const all = new Type(room * 3); all.set(from); for (let at = from.length; at < all.length; at *= 2) all.copyWithin(at, 0, at); return all; };
   // Forms are sent to the graphics card once and dropped when they're no longer on screen.
-  const load = (form) => {
-    if (!kept.has(form)) {
-      const k = { p: buffer(fill(form.p, Float32Array)), c: buffer(fill(form.c, Uint8Array)) };
+  const load = (form, room) => {
+    const old = kept.get(form);
+    if (old && old.room < room) { gl.deleteBuffer(old.p); gl.deleteBuffer(old.c); old.p = buffer(fill(form.p, Float32Array, room)); old.c = buffer(fill(form.c, Uint8Array, room)); old.room = room; }
+    if (!old) {
+      const k = { room, p: buffer(fill(form.p, Float32Array, room)), c: buffer(fill(form.c, Uint8Array, room)) };
       if (form.solid) { k.solid = buffer(form.solid); k.count = form.solid.length / 5; }
       if (form.words) { k.words = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, k.words); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, form.words); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
       kept.set(form, k);
@@ -80,7 +82,7 @@ export function createPoints(canvas) {
     draw(v, prev, form) {
       const w = Math.round(v.W * v.d), h = Math.round(v.H * v.d);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const A = load(prev), B = load(form);
+      const room = Math.max(MAX, prev.n, form.n), A = load(prev, room), B = load(form, room);
       for (const [f, k] of kept) if (f !== prev && f !== form) { for (const b of [k.p, k.c, k.solid]) if (b) gl.deleteBuffer(b); if (k.words) gl.deleteTexture(k.words); kept.delete(f); }
       // The dots gather first, then the detailed ship fades up behind them and they let go. Leaving runs the other way.
       const scene = form.scene ?? prev.scene; if (scene && sea === undefined) sea = createSea(gl, build, buffer);

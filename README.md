@@ -26,7 +26,7 @@ One screen for talking to your coding agents, watching them work and deciding wh
 - **Real numbers only.** If there is no reading, you see a question mark.
 - **Sound.** Off until you turn it on. Beeps for activity and a spoken "needs you", using a voice already on your computer.
 - **Show mode.** A full-screen version for recording. Turn on **Fast cuts** for a new scene every second.
-- **Play intro.** A clean full-screen opening to record: black, the typed letter, then the dots build the ship. Space starts it, R plays it again, Esc leaves. Adding `#intro` to the address opens it straight away.
+- **Play intro.** A clean full-screen opening to record: black, the typed letter, then the dots build the ship. Space starts it, R plays it again, Esc leaves. Adding `#intro` to the address opens it straight away. Press Play top 12 to run through the best 12 scenes by themselves, numbered, with up to 500,000 dots each.
 
 ## What works today
 

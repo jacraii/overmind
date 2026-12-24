@@ -106,7 +106,7 @@ function tags(pending) {
 const keys = Object.keys(FORMS);
 function headline() {
   const mood = document.body.dataset.mood, { rows, fps, clock } = stage.info();
-  $('tag').textContent = `VIEW-${String(keys.indexOf(stage.form) + 1).padStart(2, '0')}`;
+  $('tag').textContent = reel >= 0 ? `${reel + 1} / ${TOP.length}` : `VIEW-${String(keys.indexOf(stage.form) + 1).padStart(2, '0')}`;
   $('rec').textContent = { waiting: 'needs you', working: 'working', calm: 'live' }[mood];
   $('headline').textContent = FORMS[stage.form][1];
   $('subline').textContent = `${state.project.name.toLowerCase()} · ${fps} fps · t+${clock.toFixed(1)}s`;
@@ -346,15 +346,28 @@ pickForm(stage.form);
 setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || cuts || (document.body.classList.contains('show') && !film)) && (cycled += 0.25) >= (cuts ? 1 : 9)) nextForm(); } }, 250);
 
 // The opening, made for recording: a black screen, the letter, then the dots build the ship while the camera moves in.
-let film = 0;
-function cue() { film += 1; stage.film(false); document.body.classList.add('film'); $('boot').hidden = true; $('cue').hidden = false; $('cue').classList.remove('go'); show(true); pickForm('brain'); }
+/** The best scenes, best first. */
+const TOP = ['ship', 'city', 'wheel', 'galaxy', 'layers', 'fleet', 'helix', 'swarm', 'field', 'warp', 'wires', 'brain'];
+let film = 0, reel = -1, top = false;
+function cue(best = false) {
+  top = best === true; reel = -1; $('cue').classList.toggle('wait', top); $('cue-say').textContent = top ? 'Getting the top 12 ready' : 'Start your recording, then press Space.'; $('cue').classList.remove('end'); film += 1; stage.film(false); document.body.classList.add('film'); $('boot').hidden = true; $('cue').hidden = false; $('cue').classList.remove('go'); show(true); pickForm('brain');
+  if (top) { const take = film; stage.prepare(TOP, () => film === take).then((ready) => { if (!ready) return; $('cue').classList.remove('wait'); $('cue-say').textContent = 'Start your recording, then press Space.'; }); }
+}
+// Every scene gets six seconds. The ships get longer, since they take a while to form.
+function play(n) {
+  const take = film; reel = n;
+  if (n === TOP.length) { $('cue').hidden = false; $('cue').classList.add('end'); $('cue-say').textContent = 'overmind'; reel = -1; return; }
+  stage.film(true); pickForm(TOP[n]); $('cue').hidden = true;
+  setTimeout(() => film === take && play(n + 1), n === 0 ? 9000 : TOP[n] === 'fleet' ? 7500 : 6000);
+}
 function roll() {
   document.documentElement.requestFullscreen?.().catch(() => {}); $('cue').classList.add('go'); const take = film;
-  setTimeout(() => { if (film !== take) return; boot(() => { if (film !== take) return; stage.film(true); pickForm('ship'); }); $('cue').hidden = true; }, 2000);
+  setTimeout(() => { if (film !== take) return; if (top) return play(0); boot(() => { if (film !== take) return; stage.film(true); pickForm('ship'); }); $('cue').hidden = true; }, 2000);
 }
-function cut() { film = 0; stage.film(false); document.body.classList.remove('film'); $('cue').hidden = $('boot').hidden = true; }
-$('intro').onclick = cue; $('cue').onclick = () => $('cue').classList.contains('go') || roll();
-addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && !$('cue').hidden && !$('cue').classList.contains('go')) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(); });
+function cut() { film = 0; reel = -1; stage.film(false); document.body.classList.remove('film'); $('cue').hidden = $('boot').hidden = true; }
+const waiting = () => !$('cue').hidden && !['go', 'wait', 'end'].some((c) => $('cue').classList.contains(c));
+$('intro').onclick = () => cue(); $('top12').onclick = () => cue(true); $('cue').onclick = () => waiting() && roll();
+addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && waiting()) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(top); });
 
 // The start-up letter. It names the agents that are really connected.
 function boot(done) {
@@ -462,7 +475,7 @@ let lost;
 events.onmessage = (e) => {
   clearTimeout(lost);
   const d = JSON.parse(e.data);
-  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) { if (location.hash === '#intro') cue(); else boot(); } } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
+  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) { if (location.hash === '#intro') cue(); else if (location.hash === '#top12') cue(true); else boot(); } } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
 };
 events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Overmind again.'), 3000); };
 setInterval(() => state && render(), 60_000);
