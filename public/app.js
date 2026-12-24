@@ -352,33 +352,43 @@ const REELS = {
   intro: { black: 2000, letter: {}, list: ['ship'] },
   /** The best scenes, best first. */
   top12: { black: 2000, letter: {}, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'layers', 'hole', 'helix', 'swarm', 'field', 'warp', 'wires', 'brain'], hold: (id) => (id === 'ship' ? 12000 : 6000), counted: true, finale: true },
-  /** Exactly 20 seconds, cut like a launch film: the letter, the ship, then the best scenes with a question told a word or two at a time, then the name. It has its own music. */
-  story: { black: 300, letter: { step: 25, read: 1500, card: 1900 }, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'brain', 'field', 'helix', 'swarm', 'warp', 'hole'],
-    says: { ship: [[700, 'Can we'], [1300, 'cross'], [1800, 'the unknown?']], ribbon: [[0, 'Can']], wheel: [[0, 'code']], galaxy: [[0, 'reach'], [420, 'the stars?']], brain: [[0, 'Can it'], [420, 'think?']], field: [[0, 'Can']], helix: [[0, 'the incurable'], [420, 'be'], [840, 'cured?']], swarm: [[0, 'Can many'], [420, 'be one?']], warp: [[0, 'How'], [420, 'powerful?']], hole: [[150, 'Let\u2019s find out.']] }, hold: (id) => ({ ship: 3000, hole: 1700, ribbon: 420, wheel: 420, field: 420, helix: 1260 })[id] ?? 840, pace: { ship: 1.9, other: 0.13, hole: 0.3, snap: true, clean: true }, finale: true, music: '/story.m4a' },
+  /** Exactly 15 seconds, cut like a launch film: the letter, the ship, then one question per scene, told a word or two at a time around the screen, then a plain light page. It has its own music.
+      Each line is [when, words, across %, down %]. */
+  story: { black: 200, letter: { step: 13, read: 895, card: 1500 }, list: ['ship', 'brain', 'wheel', 'galaxy', 'helix', 'swarm', 'warp'],
+    says: { ship: [[300, 'Can we', 30, 17], [800, 'cross', 66, 25], [1200, 'the unknown?', 50, 79]], brain: [[0, 'Can it', 30, 14], [500, 'think?', 66, 80]], wheel: [[0, 'Can code', 50, 50]], galaxy: [[0, 'reach', 28, 27], [500, 'the stars?', 62, 76]], helix: [[0, 'Can', 24, 20], [500, 'the incurable', 50, 50], [1000, 'be cured?', 66, 81]], swarm: [[0, 'Can many', 34, 13], [500, 'be one?', 62, 87]], warp: [[0, 'How far', 38, 36], [500, 'can it go?', 60, 64]] },
+    hold: (id) => ({ ship: 2200, wheel: 500, helix: 1500, warp: 1300 })[id] ?? 1000, pace: { ship: 0.8, other: 0.13, snap: true, clean: true }, end: { open: 350, words: ['Ask', 'Build', 'Cure'], each: [400, 400, 500] }, music: '/story.m4a' },
 };
 let film = 0, reel = -1, kind = 'intro', due = 0, music = null;
 function quiet() { music?.pause(); music = null; }
 function cue(which = 'intro') {
   kind = which; reel = -1; $('cue').classList.add('wait'); $('cue').classList.remove('go', 'end'); $('cue-say').textContent = 'Getting it ready';
-  $('says').textContent = ''; quiet(); if (REELS[which].music) { music = new Audio(REELS[which].music); music.preload = 'auto'; }
+  $('says').textContent = ''; clearEnding(); quiet(); if (REELS[which].music) { music = new Audio(REELS[which].music); music.preload = 'auto'; }
   film += 1; stage.film(false); document.body.classList.remove('finale', 'clean'); document.body.classList.add('film'); document.body.dataset.view = 'live'; $('boot').hidden = true; $('cue').hidden = false; show(true); pickForm('brain');
   const take = film; stage.prepare(REELS[kind].list, () => film === take).then((ready) => { if (!ready) return; $('cue').classList.remove('wait'); $('cue-say').textContent = 'Start your recording, then press Space.'; });
 }
 // Scenes change on a fixed schedule, so the length always comes out the same
 function play(n) {
-  const take = film, { list, hold, pace, finale, says } = REELS[kind];
-  $('says').textContent = ''; $('says').classList.toggle('low', ['ship', 'hole'].includes(list[n])); document.body.classList.toggle('clean', Boolean(says));
-  for (const [at, words] of says?.[list[n]] ?? []) { const put = () => { if (film === take && reel === n) $('says').textContent = words; }; if (at) setTimeout(put, at); else $('says').textContent = words; }
+  const take = film, { list, hold, pace, finale, says, end } = REELS[kind];
+  $('says').replaceChildren(); document.body.classList.toggle('clean', Boolean(says));
+  for (const [at, words, x, y] of says?.[list[n]] ?? []) { const put = () => { if (film !== take || reel !== n) return; const line = el('span', { textContent: words }); line.style.left = `${x}%`; line.style.top = `${y}%`; $('says').append(line); }; setTimeout(put, at); }
+  if (n === list.length && end) return ending(take, end);
   if (n === list.length && finale) { document.body.classList.add('finale'); stage.win(true); return; }
   if (n === list.length) { $('cue').hidden = false; $('cue').classList.add('end'); $('cue-say').textContent = 'overmind'; reel = -1; return; }
   reel = n; stage.film(true, pace); pickForm(list[n]); $('cue').hidden = true;
-  if (hold) { due += hold(list[n]); setTimeout(() => film === take && play(n + 1), due - performance.now()); }
+  if (hold) { due += hold(list[n]); if (end && n === list.length - 1) setTimeout(() => { if (film === take) $('end').hidden = false; }, due - performance.now() - end.open); setTimeout(() => film === take && play(n + 1), due - performance.now()); }
 }
+// A light page opens out of the last scene. One word changes, then the name.
+function ending(take, { words, each }) {
+  const star = $('end-burst'); star.width = star.height = 400; burst(star.getContext('2d'), 200, 200, 176, 0, '#d97757');
+  let at = 0; words.forEach((word, i) => { setTimeout(() => { if (film === take) $('end-line').textContent = `${word} anything.`; }, at); at += each[i]; });
+  setTimeout(() => { if (film === take) { $('end-line').textContent = ''; $('end-name').hidden = false; } }, at);
+}
+function clearEnding() { $('end').hidden = $('end-name').hidden = true; $('end-line').textContent = ''; }
 function roll() {
   if (innerHeight < screen.height) document.documentElement.requestFullscreen?.().catch(() => {}); $('cue').classList.add('go'); music?.play().catch(() => {}); const take = film, { black, letter } = REELS[kind];
   setTimeout(() => { if (film !== take) return; boot(() => { if (film !== take) return; due = performance.now(); play(0); }, letter); $('cue').hidden = true; }, black);
 }
-function cut() { quiet(); $('says').textContent = ''; film = 0; reel = -1; stage.film(false); document.body.classList.remove('film', 'finale', 'clean'); if (!FORMS[stage.form]) pickForm('brain'); $('cue').hidden = $('boot').hidden = true; }
+function cut() { quiet(); clearEnding(); $('says').textContent = ''; film = 0; reel = -1; stage.film(false); document.body.classList.remove('film', 'finale', 'clean'); if (!FORMS[stage.form]) pickForm('brain'); $('cue').hidden = $('boot').hidden = true; }
 const waiting = () => !$('cue').hidden && !['go', 'wait', 'end'].some((c) => $('cue').classList.contains(c));
 $('intro').onclick = () => cue(); $('top12').onclick = () => cue('top12'); $('story').onclick = () => cue('story'); $('cue').onclick = () => waiting() && roll();
 addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && waiting()) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(kind); });

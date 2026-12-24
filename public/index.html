@@ -33,7 +33,7 @@
     <div class="limit" id="astra-day" hidden></div>
     <div class="limit" id="astra-week" hidden></div>
     <button class="plain" id="backup" hidden></button>
-    <button class="plain" id="show">Show mode</button><button class="plain" id="intro">Play intro</button><button class="plain" id="top12">Play top 12</button><button class="plain" id="story">Play 20-second story</button>
+    <button class="plain" id="show">Show mode</button><button class="plain" id="intro">Play intro</button><button class="plain" id="top12">Play top 12</button><button class="plain" id="story">Play 15-second story</button>
   </div>
 </aside>
 <main>
@@ -96,6 +96,7 @@
   <details><summary>Every day as a list</summary><table id="usage-days"></table></details>
 </div></dialog>
 <div id="cue" hidden><p id="cue-say">Start your recording, then press Space.</p><small>R plays it again. Esc leaves.</small></div>
+<div id="end" hidden><p id="end-line"></p><div id="end-name" hidden><canvas id="end-burst" aria-hidden="true"></canvas><span>Overmind</span></div></div>
 <div id="boot" hidden><canvas id="boot-burst" aria-hidden="true"></canvas><div class="letter"><mark>OVERMIND.SYS</mark><p id="letter"></p></div><div class="card" hidden><canvas id="card-burst" aria-hidden="true"></canvas><span id="card-name"></span></div></div>
 <div id="toast" role="alert" hidden></div>
 <script type="module" src="/app.js"></script>
