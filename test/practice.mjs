@@ -1,4 +1,4 @@
-// A scripted stand-in for trying the screen and the three buttons. It isn't AI and changes no files.
+// A scripted stand-in for an agent, only for the tests. It isn't AI and changes no files.
 const wait = (ms, signal) => new Promise((resolve, reject) => {
   if (signal.aborted) return reject(new Error('stopped'));
   const t = setTimeout(resolve, ms);
@@ -7,7 +7,7 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
 
 export function createPractice({ pace = 1 } = {}) {
   return {
-    id: 'practice', name: 'Practice bot', maker: 'Scripted, not AI', practice: true, connected: true,
+    id: 'practice', name: 'Practice bot', maker: 'Scripted, not AI', connected: true,
     refresh: async () => true,
     async run(ctx) {
       const say = async (text) => { for (const w of text.split(/(?<= )/)) { ctx.onText(w); await wait(28 * pace, ctx.signal); } return text; };

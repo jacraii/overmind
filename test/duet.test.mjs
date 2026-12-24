@@ -52,14 +52,13 @@ test('strangers are ignored and a public repo pauses everything', async () => {
   assert.match(duet.view().error, /public/); assert.equal(duet.view().tasks.length, 1); assert.equal(github.comments.length, 0);
 });
 
-test('results wait for the internet, practice runs never count as done, and a stop is reported', async () => {
-  const a = setup(async () => ({ text: 'pretend' }), { practice: true });
+test('results wait for the internet, closing on GitHub means done, and a stop is reported', async () => {
+  const a = setup(async () => ({ text: 'made it' }));
   a.github.issues = [issue(7, 'duet: try it')]; await a.duet.act({ action: 'on' });
   a.github.down = true; await a.duet.act({ action: 'start', number: 7, agentId: 'claude', projectId: a.project.id });
-  await until(() => a.duet.view().tasks[0].status === 'new'); await a.duet.busy; assert.match(a.duet.view().error, /reach GitHub/);
+  await until(() => a.duet.view().tasks[0].status === 'finished'); await a.duet.busy; assert.match(a.duet.view().error, /reach GitHub/);
   a.github.down = false; await a.duet.sync(); await until(() => a.github.comments.length === 2);
-  assert.match(a.github.comments[1][1], /No real work was done/);
-  assert.equal(a.project.board.items[0].status, 'next');
+  assert.match(a.github.comments[1][1], /made it/);
   a.github.issues = []; await a.duet.sync();
   assert.equal(a.project.board.items[0].status, 'done', 'closed on GitHub means done here');
   const b = setup((ctx) => new Promise((_, no) => ctx.signal.addEventListener('abort', () => no(new Error('stopped')))));

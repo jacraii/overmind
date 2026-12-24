@@ -1,20 +1,20 @@
-// The shapes the dots can take. Network, city and ring are built from the app's records; the rest are for looks.
+// The shapes the dots can take. Network and ring are built from the app's records; the rest are for looks.
 import { DENSE, MAX as N } from '/points.js';
 import { MAT, SEA, SUN, VOYAGE, shipMesh } from '/sea.js';
 
-export const COLORS = { claude: '#e07b57', astra: '#8f80ff', practice: '#b9b4aa', user: '#ffffff', duet: '#5fe3d0' };
+export const COLORS = { claude: '#e07b57', astra: '#8f80ff', user: '#ffffff', duet: '#5fe3d0' };
 export const STATUS = { next: '#8f80ff', doing: '#e07b57', done: '#f3eee6' };
 export const GOLD = '#f5c451', CORAL = '#e07b57';
 export const TAU = Math.PI * 2;
 export const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // Button, headline, and the color the screen takes on
 export const FORMS = {
-  brain: ['Brain', 'SECOND BRAIN', '#e07b57'], city: ['City', 'NEON CITY', '#ff4fa8'], swarm: ['Swarm', 'AGENT SWARM', '#ff4f78'], wheel: ['Code', 'CODE WHEEL', '#46e07a'],
+  brain: ['Brain', 'SECOND BRAIN', '#e07b57'], swarm: ['Swarm', 'AGENT SWARM', '#ff4f78'], wheel: ['Code', 'CODE WHEEL', '#46e07a'],
   curtain: ['Threads', 'THREAD CURTAIN', '#45d6c8'], galaxy: ['Galaxy', 'SPIRAL MIND', '#f0a070'], bubbles: ['Bubbles', 'AGENT WORLDS', '#8fe59a'], pillars: ['Pillars', 'LIGHT PILLARS', '#ff5fae'],
   helix: ['DNA', 'DOUBLE HELIX', '#ffa04a'], ship: ['Ship', 'STORM SAILING', '#8fc4c0'], flock: ['Flock', 'FISH TO BIRDS', '#aebcff'], warp: ['Warp', 'LIGHT SPEED', '#a99cff'],
   field: ['Field', 'ORBITAL FIELD', '#e58cff'], wires: ['Wires', 'WIRED TOGETHER', '#5fe0b8'], tree: ['Tree', 'LIGHT TREE', '#c8f06a'], ring: ['Words', 'WORD RING', '#ff8f7d'],
   layers: ['Network', 'SHARED CONTEXT', '#e0a184'], attractor: ['Orbit', 'CHAOTIC REASONING', '#e8906a'], wave: ['Wave', 'CONFIDENCE WAVE', '#ffffff'], gold: ['Garden', 'GOLDEN GARDEN', '#f5c451'],
-  ribbon: ['Ribbon', 'RISING RIBBON', '#ffab45'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], hole: ['Hole', 'EVENT HORIZON', '#ffb468'], duet: ['Duet', 'DUET LINK', '#5fe3d0'],
+  ribbon: ['Ribbon', 'RISING RIBBON', '#ffab45'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], duet: ['Duet', 'DUET LINK', '#5fe3d0'],
 };
 /** The current scene's color, shared by the picture and the panels. */
 export const theme = { accent: CORAL, light: '#d9d4cb' };
@@ -69,72 +69,6 @@ const box = (out, x0, x1, y0, y1, z0, z1) => {
   quad([x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]); quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]);
 };
 
-// A skyline seen from low down. Every file gets a lit tower; the dim buildings fill out the city.
-export function city(files, touched) {
-  const f = blank(N, { size: 2.1, alpha: 1.35, tilt: 0.12, fit: 1.3, level: 1, sway: 0.26, kind: 7, tint: [0.42, 0.5, 0.95] }), r = seeded(77), cells = [], pitch = 0.17, base = -0.5;
-  const gauss = () => (r() + r() + r() + r() - 2) * 0.87, lit = (c, v) => mix('#000000', c, Math.max(0, Math.min(1, v)));
-  // Blocks of three with a street after each, ending at the water
-  for (let gx = -16; gx <= 16; gx++) for (let gz = -11; gz <= 2; gz++) { const x = gx * pitch + Math.floor(gx / 3) * 0.05 - 0.04, z = gz * pitch + Math.floor(gz / 3) * 0.06; if (r() < 0.95) cells.push({ x, z, far: Math.hypot(x * 0.75, z + 0.1) + r() * 0.3 }); }
-  cells.sort((a, b) => a.far - b.far);
-  const list = files.slice(0, 150), blocks = [], solid = [], sums = [], beams = [], neon = ['#28d8ff', '#ff2f9c', '#a05cff', '#ffae42'];
-  const crown = cells.reduce((b, c) => (Math.hypot(c.x, c.z + 0.55) < Math.hypot(b.x, b.z + 0.55) ? c : b));
-  f.towers = list.length; f.spots = [];
-  cells.forEach((c, i) => {
-    const name = list[i], mine = touched.has(name), king = c === crown, back = Math.min(1, Math.max(0, (0.6 - c.z) / 1.3));
-    // Downtown in the middle, a smaller one on each side, and one tower far above the rest
-    const rise = Math.exp(-(c.x ** 2) / 0.2) + 0.7 * Math.exp(-((c.x - 1.15) ** 2) / 0.12) + 0.75 * Math.exp(-((c.x + 1.2) ** 2) / 0.14), tall = r() ** 2.2;
-    const h = king ? 1.02 : 0.07 + r() * 0.14 + back * (rise * (0.16 + tall * 0.62) + tall * 0.28) + (name ? 0.05 : 0), w = king ? 0.07 : 0.045 + r() * 0.031, d = king ? 0.07 : 0.045 + r() * 0.03;
-    const tone = Math.min(1, Math.max(0.25, (2.8 - Math.abs(c.x)) / 1.1)) * (0.45 + 0.55 * Math.min(1, (c.z + 2.1) / 1.3)) * (0.7 + r() * 0.3);
-    const glow = mine ? '#ff8a4a' : king ? '#28d8ff' : r() < (h > 0.35 ? 0.75 : 0.22) ? neon[Math.floor(r() * 4)] : null, own = { z: c.z, x: c.x, tone, mine, glow, warm: r() < 0.68, sign: glow && r() < 0.4 ? r() * 0.5 + 0.3 : 0 };
-    blocks.push({ ...own, w, d, y: base, h });
-    if (h > 0.34) {
-      const u = 0.05 + r() * 0.09; blocks.push({ ...own, sign: 0, w: w * 0.68, d: d * 0.68, y: base + h, h: u });
-      if (king || r() < 0.6) { const mast = king ? 0.24 : 0.06 + r() * 0.1; blocks.push({ ...own, sign: 0, mast: true, w: 0.003, d: 0.003, y: base + h + u, h: mast }); }
-      if (king || (h > 0.55 && beams.length < 5 && r() < 0.5)) beams.push({ x: c.x, y: base + h + u, z: c.z, lean: (r() - 0.5) * 0.7, color: glow ?? '#8fb8ff' });
-    }
-    f.spots.push({ name, at: [c.x, base + h, c.z], mine, h: Math.abs(c.x) < 1.2 ? h : 0 });
-  });
-  // Nearly black walls, so only the lights show and near towers hide the ones behind
-  const wall = (v, ...q) => { for (const k of [0, 1, 2, 0, 2, 3]) solid.push(...q[k], v, 0); };
-  let total = 0;
-  for (const b of blocks) {
-    const x0 = b.x - b.w, x1 = b.x + b.w, y0 = b.y, y1 = b.y + b.h, z0 = b.z - b.d, z1 = b.z + b.d, v = b.tone * 0.22;
-    wall(v * 0.32, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); wall(v * 0.5, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); wall(v * 0.18, [x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]); wall(v * 0.6, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
-    total += (b.h + 0.05) * (b.w + 0.012) * (0.4 + b.tone) * (b.z > 0 ? 1.25 : 1); sums.push(total);
-  }
-  f.solid = new Float32Array(solid);
-  const shore = 0.47, street = (k, gap) => (3 * k + 2.5) * pitch + k * 0.05 + gap;
-  for (let i = 0; i < f.n; i++) {
-    // Every eighth dot is a car. The graphics card drives them: half along the avenues, half across.
-    if (i % 8 === 0) {
-      const away = i % 32 < 16, across = i % 16 >= 8, lane = (away ? 0.016 : -0.016) + gauss() * 0.004, at = Math.floor(r() * 46) / 46 + r() ** 2 * 0.013, c = lit(away ? '#ff2a3c' : '#ffe9c4', 0.5 + r() * 0.5);
-      if (across) f.set(i, (at * 2 - 1) * 2.8, base + 0.004, (r() < 0.35 ? shore - 0.03 : street(Math.floor(r() * 4) - 3, 0.03 + Math.floor(r() * 4) * 0.003)) + lane, c); else f.set(i, street(Math.floor(r() * 11) - 6, -0.015) + lane, base + 0.004, -1.9 + at * 2.36, c); continue;
-    }
-    const kind = r();
-    if (kind < 0.1) { const up = Math.abs(gauss()) * 1.1; f.set(i, (r() * 2 - 1) * 3.4, base + up, -2.3, lit(mix('#ff3f8f', '#3b3bff', Math.min(1, up * 1.5)), (0.62 - up * 0.42) * (0.5 + 0.5 * r()))); continue; } // glow behind the skyline
-    if (kind < 0.105) { f.set(i, (r() * 2 - 1) * 3.6, r() * 2.2 - 0.1, -2.4, grey(0.25 + r() * 0.6)); continue; }
-    if (kind < 0.135 && beams.length) { const b = beams[Math.floor(r() * beams.length)], t = r() ** 0.8, wide = 0.004 + t * 0.06; f.set(i, b.x + b.lean * t + gauss() * wide, b.y + t * 1.1, b.z + gauss() * wide, lit(b.color, 0.55 * (1 - t) ** 1.4)); continue; }
-    const pick = r() * total; let lo = 0, hi = sums.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (sums[m] < pick) lo = m + 1; else hi = m; }
-    const b = blocks[lo], part = r(), side = (b.x > 0 ? -1 : 1) * (r() < 0.8 ? 1 : -1), u = r() * 2 - 1, edge = r() < 0.5 ? -1 : 1, up = r();
-    let x, y, z, c, v;
-    if (b.mast) { x = b.x + gauss() * 0.002; y = b.y + (up > 0.8 ? 1 : up) * b.h; z = b.z; c = up > 0.8 ? '#ff3030' : '#9fb4d8'; v = up > 0.8 ? 1.3 : 0.6; if (up > 0.8) { x += gauss() * 0.006; y += gauss() * 0.006; } }
-    else if (part < 0.12) { const along = r() < 0.6; x = b.x + (along ? u : edge) * b.w; z = b.z + (along ? edge : u) * b.d; y = b.y + b.h; c = b.glow ?? '#7f93c8'; v = b.glow ? 1.4 : 0.5; } // roof line
-    else if (part < (b.glow ? 0.26 : 0.16)) { x = b.x + edge * b.w; z = b.z + b.d; y = b.y + up * b.h; c = b.glow ?? '#5f74ac'; v = (b.glow ? 0.95 : 0.4) * (0.5 + up * 0.6); } // corners
-    else if (b.sign && part < 0.4) { x = b.x + side * b.w * 1.03; z = b.z + b.d * (0.55 + u * 0.3); y = b.y + b.h * (b.sign + 0.3 * up); if (r() < 0.6) { x = b.x + b.w * (0.55 + u * 0.28); z = b.z + b.d * 1.03; } c = b.glow; v = 0.5 + 0.8 * Math.max(0, Math.sin(y * 210 + b.x * 40)); } // tall neon signs
-    else {
-      // Windows in rows, some rooms lit and some dark
-      const front = r() < 0.62, cols = Math.max(3, Math.round(b.w * 100)), col = Math.floor(r() * cols), row = Math.floor((up * b.h) / 0.019), at = ((col + 0.22 + r() * 0.56) / cols) * 2 - 1, room = Math.sin(row * 12.9 + col * 78.2 + b.x * 371 + b.z * 911);
-      y = b.y + Math.min(b.h, (row + 0.2 + r() * 0.5) * 0.019); x = b.x + (front ? at : side) * b.w; z = b.z + (front ? 1 : at) * b.d;
-      v = room > 0.25 ? 0.9 + r() * 0.4 : room > -0.3 ? 0.3 : 0.07; c = room > 0.93 ? '#ffffff' : b.warm ? (room > 0.6 ? '#ffe0a8' : '#ffb25e') : room > 0.6 ? '#d3ecff' : '#7db4ff';
-    }
-    v *= b.tone;
-    // The front rows shine back from the water
-    if (b.z > -0.1 && r() < 0.34) { const deep = y - base; y = base - 0.01 - deep * 0.95; z = shore + r() * 0.01; v *= 0.85 * Math.max(0.12, 1 - deep * 1.5); }
-    else if (b.h > 0.45 && b.z > -1 && r() < 0.1) { const deep = y - base; y = base - 0.01 - deep * 0.8; z = shore + r() * 0.01; v *= 0.55 * Math.max(0.1, 1 - deep); }
-    f.set(i, x, y, z, lit(c, v));
-  }
-  return f;
-}
 
 // The dots for the ship scenes. They gather into sky, sea and ships, then the detailed picture in sea.js takes over.
 export function voyage(ships = VOYAGE) {

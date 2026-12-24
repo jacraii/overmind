@@ -7,13 +7,13 @@ import path from 'node:path';
 import { Store } from '../lib/store.mjs';
 import { Hub } from '../lib/hub.mjs';
 import { createServer } from '../server.mjs';
-import { createPractice } from '../lib/agents/practice.mjs';
+import { createPractice } from './practice.mjs';
 
 test('only this computer\'s own screen can use the app', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-'));
   const store = new Store(dir); const project = store.addProject('Test', dir);
   const hub = new Hub(store, [createPractice({ pace: 0 })]);
-  let port; const server = createServer(hub, { port: () => port });
+  let port; const server = createServer(hub, { port: () => port, projects: path.join(dir, 'made'), show: (f) => shown.push(f) }), shown = [];
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); port = server.address().port;
   t.after(() => server.close());
   const call = (method, url, headers = {}, body) => new Promise((resolve, reject) => {
@@ -38,5 +38,14 @@ test('only this computer\'s own screen can use the app', async (t) => {
   assert.equal((await call('POST', '/api/board', { ...json, origin: `http://localhost:${port}` }, change)).code, 200);
   assert.equal(project.board.items.length, 1);
   assert.equal((await call('POST', '/api/project/add', json, JSON.stringify({ path: path.join(dir, 'missing') }))).code, 400);
+  const make = (more) => call('POST', '/api/project/new', json, JSON.stringify(more));
+  assert.equal((await make({ name: ' .. ' })).code, 400);
+  assert.equal((await make({ name: 'My: site', goal: 'Show my projects' })).code, 200);
+  const made = store.state.projects[store.state.activeProjectId];
+  assert.deepEqual([made.name, made.path, made.board.goal], ['My: site', path.join(dir, 'made', 'My site'), 'Show my projects']); assert.ok(fs.existsSync(made.path));
+  assert.equal((await call('POST', '/api/project/show', json, '{}')).code, 200); assert.deepEqual(shown, [made.path]);
+  fs.writeFileSync(path.join(made.path, 'a.txt'), 'x'); assert.equal((await make({ name: 'My site' })).code, 400, 'a folder with files is never taken over');
+  for (const p of Object.values(store.state.projects)) assert.equal((await call('POST', '/api/project/remove', json, JSON.stringify({ projectId: p.id }))).code, 200);
+  assert.equal(hub.snapshot().project, undefined); assert.ok(fs.existsSync(path.join(made.path, 'a.txt')));
   store.flush();
 });

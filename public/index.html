@@ -12,18 +12,17 @@
   <div class="brand"><b>over</b>mind</div>
   <select id="project" aria-label="Project"></select>
   <nav id="rooms" aria-label="Chats"></nav>
-  <button class="plain" id="add-project">+ Add project</button>
+  <button class="plain" id="add-project">+ New project</button>
   <section class="views">
     <div class="nav"><button class="plain" id="open-map">Agent map</button><button class="plain" id="open-usage">Usage</button><button class="plain" id="open-links">Connectors</button></div>
     <h2><b>mind</b>view</h2>
     <h3>Form</h3>
     <div id="forms" class="grid"></div>
     <div class="switches">
-      <button class="switch" id="cycle" role="switch" title="Changes the scene by itself">Cycle</button><button class="switch" id="sound" role="switch">Sound</button>
+      <button class="switch" id="sound" role="switch">Sound</button>
 <button class="switch" id="aloud" role="switch" title="Reads new replies out loud with a voice on this computer">Speak</button><button class="switch" id="labels" role="switch">Labels</button>
     </div>
     <details class="more"><summary>More switches</summary><div class="switches">
-      <button class="switch" id="spin" role="switch">Spin</button><button class="switch" id="cuts" role="switch" title="A new scene every second, like the videos">Fast cuts</button>
       <button class="switch" id="dots" role="switch" title="Draw the ships and sea as a million dots, or as a solid picture">Dot ship</button><button class="switch" id="glass" role="switch" title="See-through windows over a painting">Glass</button>
       <button class="switch" id="clicks" role="switch" title="A soft click when you press a button">Clicks</button>
     </div></details>
@@ -36,7 +35,7 @@
     <div class="limit" id="astra-day" hidden></div>
     <div class="limit" id="astra-week" hidden></div>
     <button class="plain" id="backup" hidden></button>
-    <details class="record" id="record"><summary>Record</summary><div><button id="story">15-second story</button><button id="intro">Intro with the ship</button><button id="top12">Top 12 scenes</button><button id="show">Show mode</button></div></details>
+    <details class="record" id="record"><summary>Record</summary><div><button id="story">15-second story</button><button id="intro">Intro with the ship</button><button id="show">Show mode</button></div></details>
   </div>
 </aside>
 <main>
@@ -75,14 +74,22 @@
   <button data-go="chat">Chat</button><button data-go="live">Live</button><button data-go="desk">Board <b id="tab-count"></b></button>
 </nav>
 <button id="leave" class="quiet" hidden>Exit show mode</button>
-<dialog id="project-dialog">
-  <form id="project-form">
-    <h2>Add a project folder</h2>
-    <p>Agents can read this folder. They still ask you before changing files or running commands that aren't read-only.</p>
-    <label>Folder path<input name="path" required placeholder="C:\Users\you\Projects\My game"></label>
-    <label>Name<input name="name" maxlength="60" placeholder="Uses the folder name if empty"></label>
-    <div class="row"><button type="button" class="quiet" id="project-cancel">Cancel</button><button>Add project</button></div>
+<dialog id="project-dialog" aria-labelledby="project-title">
+  <form id="new-form">
+    <h2 id="project-title">Start a project</h2>
+    <p>This makes a new folder for it. Agents can read that folder, and ask you before they change anything.</p>
+    <label>Name<input name="name" required maxlength="60" placeholder="My website"></label>
+    <label>What are you building?<textarea name="goal" rows="3" maxlength="400" placeholder="A site that shows my projects"></textarea></label>
+    <p id="project-bad" class="bad" role="alert"></p>
+    <div class="row"><button type="button" class="quiet" id="project-cancel">Cancel</button><button>Start project</button></div>
   </form>
+  <details><summary>Use a folder I already have</summary>
+    <form id="project-form">
+      <label>Folder path<input name="path" required placeholder="C:\Users\you\Projects\My game"></label>
+      <label>Name<input name="name" maxlength="60" placeholder="Uses the folder name if empty"></label>
+      <div class="row"><button class="quiet">Add folder</button></div>
+    </form>
+  </details>
 </dialog>
 <dialog id="map-win" class="win" aria-labelledby="map-title"><div class="inner">
   <header><button class="quiet" id="map-back" hidden>All agents</button><h2 id="map-title">Agent map</h2><button class="quiet close">Close</button></header>

@@ -24,15 +24,6 @@ export function galaxy() {
     [0.1, (r) => { const d = r() * 1.7, a = r() * TAU; return [Math.cos(a) * d, gauss(r) * 0.12, Math.sin(a) * d, grey(0.25 + r() * 0.6)]; }]]);
 }
 
-/** A black hole with a glowing disk, and the light behind it bent into a halo. */
-export function hole() {
-  const hot = ['#fffaf0', '#ffe3b0', '#ffb05c', '#e0662a', '#7a2a12', '#2a0e08'];
-  return compose(170000, { size: 1.2, alpha: 0.8, tilt: 0.15, sway: 0.1, level: 1, kind: 6, fit: 1.12, facts: [['horizon', 'r = 2GM/c²'], ['time', 'slowed']] }, 61, [
-    [0.66, (r) => { for (;;) { const s = r() ** 1.35, d = 0.5 + s * 1.05, band = 0.5 + 0.28 * Math.sin(d * 61) + 0.22 * Math.sin(d * 143 + 1); if (r() > 0.25 + band) continue; const a = r() * TAU; return [Math.cos(a) * d, gauss(r) * 0.007 * (1 + s), Math.sin(a) * d || 0.001, dim(ramp(hot, s * 0.95), 0.55 + band * 0.6)]; } }],
-    [0.07, (r) => { const a = r() * TAU, d = 0.408 + Math.abs(gauss(r)) * 0.004; return [Math.cos(a) * d, Math.sin(a) * d, 0, '#fff4de']; }],
-    [0.24, (r) => { for (;;) { const a = r() * TAU, up = Math.sin(a), wide = up > 0 ? 0.15 : 0.07, s = r() ** 1.5, d = 0.43 + s * wide, band = 0.5 + 0.5 * Math.sin(d * 190); if (r() > (up > 0 ? 1 : 0.6) * (0.35 + 0.65 * band)) continue; return [Math.cos(a) * d, up * d, 0, ramp(hot, 0.06 + s * 0.6)]; } }],
-    [0.012, (r) => { const a = r() * TAU, d = 1.05 + r() * 1.5; return [Math.cos(a) * d, Math.sin(a) * d, 0, grey(0.3 + r() * 0.7)]; }]]);
-}
 export function helix() {
   const parts = [], at = (y, k) => [Math.cos(y * 4.3 + k * Math.PI) * 0.46, y, Math.sin(y * 4.3 + k * Math.PI) * 0.46];
   const tones = [['#ffce7a', '#ff9440', '#e0603a'], ['#c9c2ff', '#7d6bff', '#4a3fe0']];

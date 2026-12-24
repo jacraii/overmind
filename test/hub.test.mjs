@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.mjs';
 import { Hub } from '../lib/hub.mjs';
-import { createPractice } from '../lib/agents/practice.mjs';
+import { createPractice } from './practice.mjs';
 
 const until = async (check) => { for (let i = 0; i < 400; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 5)); } throw new Error('Timed out'); };
 function fake(id, run) { const calls = []; return { id, name: id[0].toUpperCase() + id.slice(1), connected: true, calls, refresh: async () => true, run: async (ctx) => { calls.push(ctx); return run(ctx); } }; }

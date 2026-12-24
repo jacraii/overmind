@@ -10,9 +10,10 @@ import { Duet, findRepo, tasksRepo } from './lib/duet.mjs';
 import { projectMedia, savePicture, savedPicture, sendFile } from './lib/media.mjs';
 import { MOST, createHearing, loudness } from './lib/hear.mjs';
 import { Backup } from './lib/backup.mjs';
+import { Keeper, folderName, newestChats } from './lib/keep.mjs';
+import { applyBoardChange } from './lib/board.mjs';
 import { createMonitor, listFiles } from './lib/system.mjs';
 import { createClaude } from './lib/agents/claude.mjs';
-import { createPractice } from './lib/agents/practice.mjs';
 import { createCodex } from './lib/agents/codex.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -42,7 +43,10 @@ const HEADERS = {
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store',
 };
 
-export function createServer(hub, { port }) {
+const showFolder = (folder) => execFile(process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [folder], () => {});
+
+/** New projects are made inside `projects`. */
+export function createServer(hub, { port, projects = path.join(ROOT, '..'), show = showFolder }) {
   const own = () => [`127.0.0.1:${port()}`, `localhost:${port()}`];
   const screens = new Set();
   const push = (type, data) => { for (const res of screens) res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`); };
@@ -65,7 +69,19 @@ export function createServer(hub, { port }) {
     '/api/agents/signin/stop': (b) => hub.stopSignIn(b.agentId),
     '/api/connectors/check': () => hub.checkConnectors(),
     '/api/connectors/set': (b) => hub.setConnector(String(b.name), b.on === true),
-    '/api/backup': async () => { if (!hub.backup) throw new UserError('Backups aren\'t running.'); await hub.backup.run(); if (hub.backup.error) throw new UserError(hub.backup.error); },
+    '/api/backup': async () => { if (!hub.backup) throw new UserError('Backups aren\'t running.'); await Promise.all([hub.backup.run(), hub.keeper?.run()]); const bad = hub.backup.error ?? hub.keeper?.view().error; if (bad) throw new UserError(bad); },
+    '/api/project/new': (b) => {
+      const name = String(b.name ?? '').trim().slice(0, 60), folder = path.join(projects, folderName(name)), goal = String(b.goal ?? '').trim();
+      if (!folderName(name)) throw new UserError('Give your project a name first.');
+      if (fs.existsSync(folder) && (!fs.statSync(folder).isDirectory() || fs.readdirSync(folder).length)) throw new UserError(`There is already something called ${path.basename(folder)}. Pick another name, or add that folder instead.`);
+      fs.mkdirSync(folder, { recursive: true });
+      const same = Object.values(hub.store.state.projects).find((p) => p.path.toLowerCase() === folder.toLowerCase()), project = same ?? hub.store.addProject(name, folder);
+      hub.store.state.activeProjectId = project.id;
+      if (goal) applyBoardChange(project.board, { goal }, 'user');
+      hub.changed();
+    },
+    '/api/project/remove': (b) => hub.removeProject(b.projectId),
+    '/api/project/show': (b) => { const p = hub.project(b.projectId); if (!fs.existsSync(p.path)) throw new UserError('That folder is missing.'); show(p.path); },
     '/api/project/add': (b) => {
       const folder = path.resolve(String(b.path ?? '').trim().replace(/^"|"$/g, ''));
       if (!b.path?.trim() || !fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw new UserError('That folder was not found. Copy its full path from File Explorer.');
@@ -137,13 +153,9 @@ export function createServer(hub, { port }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const PORT = Number(process.env.PORT) || 4777;
-  const store = new Store(process.env.OVERMIND_DATA || path.join(ROOT, 'data'));
-  if (!Object.keys(store.state.projects).length) {
-    const playground = path.join(ROOT, 'playground');
-    fs.mkdirSync(playground, { recursive: true });
-    store.addProject('Playground', playground);
-  }
-  const agents = [createClaude(), createCodex(), createPractice()];
+  const own = process.env.OVERMIND_DATA, copies = own ? path.join(own, 'backups') : path.join(ROOT, '..', 'Overmind Backups');
+  const store = new Store(own || path.join(ROOT, 'data'), { recover: () => newestChats(copies) });
+  const agents = [createClaude(), createCodex()];
   const hub = new Hub(store, agents);
   hub.hearing = createHearing(path.join(path.dirname(store.file), 'models'));
   const url = `http://localhost:${PORT}`;
@@ -155,6 +167,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     // Only the copy that got the port does any work, so opening the app twice can't mix up saved chats.
     findRepo(ROOT).then((repo) => { const duet = new Duet(hub, { repo: tasksRepo(repo) }); hub.changed(); return duet.start(); });
     // data/backups.json can add folders that aren't projects here: { "folders": ["..."], "to": "..." }
+    hub.keeper = new Keeper({ store, to: copies, onChange: () => hub.emit('change') }).start();
     const settings = path.join(path.dirname(store.file), 'backups.json'); let extra = {};
     try { if (fs.existsSync(settings)) extra = JSON.parse(fs.readFileSync(settings, 'utf8')); } catch { console.error('data/backups.json could not be read, so only project folders are backed up.'); }
     hub.backup = new Backup({ folders: () => [...extra.folders ?? [], ...Object.values(store.state.projects).map((p) => p.path).filter((p) => fs.existsSync(p))], autosaves: process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Roblox/RobloxStudio/AutoSaves'), to: extra.to ?? path.join(ROOT, '..', 'Game Backups', 'Automatic'), onChange: () => hub.changed() }).start();

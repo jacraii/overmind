@@ -39,27 +39,26 @@ export function burst(g, cx, cy, r, turn, face = CORAL) {
 }
 
 // Scenes with small round side views, and scenes that fill the corner the starburst sits in
-const SCOPED = new Set(['brain', 'galaxy', 'helix', 'bubbles', 'swarm', 'field', 'gold']), NO_BURST = new Set(['logo', 'layers', 'ship', 'city', 'wires', 'curtain', 'wave', 'pillars', 'earth', 'flock', 'duet']);
+const SCOPED = new Set(['brain', 'galaxy', 'helix', 'bubbles', 'swarm', 'field', 'gold']), NO_BURST = new Set(['logo', 'layers', 'ship', 'wires', 'curtain', 'wave', 'pillars', 'earth', 'flock', 'duet']);
 
 export function createStage(canvas, under) {
   const view = fit(canvas, () => { cache = null; if (form?.wide) rebuild(name, false); if (still.matches) draw(0); });
-  const { g } = view, options = { labels: true, spin: true, dots: true };
+  const { g } = view, options = { labels: true, dots: true };
   let state = null, files = [], cpu = 0, name = 'brain', form = F.brain([]), prev = form, morph = 1, turn = 0.35, clock = 0, heat = 0, head = 0, last = 0, fps = 0, cache = null, tags = [], sparks = [], margin = 0, dots = createPoints(under);
   const sig = {};
 
   // Shapes that never change are kept, so switching back to them is instant.
   const once = {}, keep = (id, fn) => () => (once[id] ??= fn());
-  const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, earth: X.earth, hole: X.hole, logo: () => X.logo(RAYS) };
+  const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, earth: X.earth, logo: () => X.logo(RAYS) };
   let step = 0, held = 0, filming = false, shot = 0, reel = null, zoom = 1, pace = {}, blast = null; const smoother = (t) => { const n = Math.min(1, t); return n * n * (3 - 2 * n); };
   const make = {
     ...Object.fromEntries(Object.entries(scenes).map(([id, fn]) => [id, keep(id, fn)])), swarm: () => X.swarm(state), duet: () => X.duet(state.duet?.tasks ?? []), wires: () => X.wires(state, files), flock: () => (once[`flock${step}`] ??= X.flock(step)),
     brain: () => F.brain(state?.project.board.items ?? []), ship: keep('ship', () => F.voyage()), field: keep('field', F.field), attractor: keep('attractor', F.attractor),
-    city: () => F.city(files, touched()), ring: () => F.ring(state, files), layers: () => F.layers(state, files),
+    ring: () => F.ring(state, files), layers: () => F.layers(state, files),
   };
-  const touched = () => new Set(Object.values(state?.project.rooms ?? {}).flat().flatMap((m) => m.files ?? []).map((p) => p.replaceAll('\\', '/')));
 
   // The reel's scenes, made ahead so nothing stutters while it's being recorded. The ships and the network draw their own detail.
-  const FINE = { logo: () => X.logo(RAYS), hole: X.hole, ribbon: X.ribbon, galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, field: F.field, brain: make.brain, city: make.city, swarm: make.swarm, wires: make.wires };
+  const FINE = { logo: () => X.logo(RAYS), ribbon: X.ribbon, galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, field: F.field, brain: make.brain, swarm: make.swarm, wires: make.wires };
   const push = () => (name === 'ship' ? 0.8 + 0.3 * smoother(shot / 12) : 0.94 + 0.16 * smoother(shot / 6));
   // Quick cuts: each scene lands close, with a blink of light, instead of drifting in
   const snappy = () => filming && pace.snap && !form.scene && name !== 'logo';
@@ -68,7 +67,7 @@ export function createStage(canvas, under) {
   function draw(dt) {
     const { W, H } = view;
     if (!W || !H || !state) return;
-    clock += dt; if (filming) { shot += dt; if (snappy()) zoom = 0.96 + 0.26 * Math.exp(-shot * 13) + shot * 0.1; else zoom += ((reel ? push() : 1) - zoom) * Math.min(1, dt * 2); } morph = still.matches ? 1 : Math.min(1, morph + dt / (blast ? BLAST : options.quick ? 0.35 : filming ? (form.scene ? pace.ship ?? 5 : pace[name] ?? pace.other ?? 1.5) : 1.5));
+    clock += dt; if (filming) { shot += dt; if (snappy()) zoom = 0.96 + 0.26 * Math.exp(-shot * 13) + shot * 0.1; else zoom += ((reel ? push() : 1) - zoom) * Math.min(1, dt * 2); } morph = still.matches ? 1 : Math.min(1, morph + dt / (blast ? BLAST : filming ? (form.scene ? pace.ship ?? 5 : pace[name] ?? pace.other ?? 1.5) : 1.5));
     if (blast) { blast.t += dt; if (blast.t > BLAST) blast = null; }
     const since = blast && !blast.last ? blast.t - BLAST * 0.14 : -1, kick = since >= 0 ? Math.exp(-since * 5) : 0;
     // Fish, then a swarm, then birds
@@ -77,8 +76,8 @@ export function createStage(canvas, under) {
     canvas.parentElement.classList.toggle('flip', !!form.flip && !still.matches && Math.floor(clock / 2.4) % 2 === 1);
     const ease = morph * morph * (3 - 2 * morph), busy = state.agents.some((a) => a.status === 'working'), waiting = state.agents.some((a) => a.status === 'waiting');
     heat += ((busy ? 1 : waiting ? 0.4 : 0) - heat) * Math.min(1, dt * 2.5);
-    if (form.flat || form.sway) { const at = form.home ?? 0, home = Math.round((turn - at) / TAU) * TAU + at; turn += (home + (form.wide ? 0 : Math.sin(clock * 0.4) * (form.sway ?? 0.16) * options.spin) - turn) * Math.min(1, dt * 3 + (still.matches || (snappy() && shot < 0.1) ? 1 : 0)); }
-    else if (options.spin) turn += dt * (0.22 + heat * 0.5);
+    if (form.flat || form.sway) { const at = form.home ?? 0, home = Math.round((turn - at) / TAU) * TAU + at; turn += (home + (form.wide ? 0 : Math.sin(clock * 0.4) * (form.sway ?? 0.16)) - turn) * Math.min(1, dt * 3 + (still.matches || (snappy() && shot < 0.1) ? 1 : 0)); }
+    else turn += dt * (0.22 + heat * 0.5);
 
     g.clearRect(0, 0, W, H);
     // A scene that reaches further out than the others says how far (span), so a narrow screen shrinks it instead of cutting off its sides.
@@ -104,7 +103,6 @@ export function createStage(canvas, under) {
     const clean = filming && pace.clean; if (name !== 'logo' && !clean) ruler(W, H);
     if (options.labels && !filming && ease > 0.6) {
       form.notes?.forEach((q, i) => { const b = at(q.at); note(q.t, b[0], b[1], i % 2 ? -1 : 1); });
-      if (name === 'city' && form.spots.length) { const tall = [...form.spots].sort((a, b) => b.mine - a.mine || !!b.name - !!a.name || b.h - a.h); [tall[0], tall[3], tall[7]].filter(Boolean).forEach((q, i) => card(`city / ${q.name ? q.name.split('/').at(-1) : 'abc'[i]}`, at(q.at), [1, -1, 1][i], [-40, -14, 12][i])); }
       if (name === 'ship') form.spots.forEach((q) => card(q.name, at(F.rock(q.at, clock % 6000, form.boat[3])), q.dir, q.dy));
       if (name === 'brain') callouts(W, H, spot, ease);
     }
@@ -258,11 +256,11 @@ export function createStage(canvas, under) {
     async prepare(ids, wanted) { const all = {}; for (const id of ids) { await new Promise((r) => setTimeout(r, 30)); if (!wanted()) return false; if (id === 'ship') { make.ship(); dots?.warm(); } else all[id] = FINE[id] ? F.densely(FINE[id]) : ((f) => ({ ...f, alpha: f.alpha * 1.6 }))(make[id]()); } await document.fonts.ready; all.logo = F.densely(FINE.logo); reel = all; return true; },
     refresh: () => still.matches && draw(0),
     cpu(v) { cpu = v; },
-    files(list) { files = list; if (['layers', 'city', 'ring', 'wires'].includes(name)) rebuild(name, !form.wide); },
+    files(list) { files = list; if (['layers', 'ring', 'wires'].includes(name)) rebuild(name, !form.wide); },
     update(next, latest) {
       const first = !state; state = next;
       tags = latest;
-      const { project, agents } = state, now = { brain: project.board.items, city: [...touched()], swarm: agents.map((a) => [a.name, a.status]), duet: state.duet?.tasks.map((t) => [t.title, t.status]) ?? [], wires: [project.board.items, agents.map((a) => a.name)], ring: [project.board, project.activity.length], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
+      const { project, agents } = state, now = { brain: project.board.items, swarm: agents.map((a) => [a.name, a.status]), duet: state.duet?.tasks.map((t) => [t.title, t.status]) ?? [], wires: [project.board.items, agents.map((a) => a.name)], ring: [project.board, project.activity.length], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
       if (first || (now && sig[name] !== key)) rebuild(name, false);
       sig[name] = key;
       if (still.matches) draw(0);
@@ -273,7 +271,6 @@ export function createStage(canvas, under) {
       const heading = () => `${Math.round((((turn % TAU) + TAU) % TAU / TAU) * 360)}°`, n = (v) => v.toFixed(2), rows = {
         attractor: () => { const [x, y, z] = lorenz[Math.floor(head)]; return [['x', n(x)], ['y', n(y)], ['z', n(z)], ['lyapunov', '0.906']]; },
         layers: () => [['inputs', form.inputs?.length ?? 0], ['links', count(form.links ?? 0)], ['agents', state.agents.length], ['ready', state.agents.filter((a) => a.connected).length]],
-        city: () => [['file towers', form.towers ?? 0], ['turn', heading()], ['changed', touched().size], ['points', form.n.toLocaleString('en-US')]],
         ship: () => [['points', total()], ['heading', heading()], ['pitch', `${Math.round(form.tilt * 57.3)}°`], ['morph', `${Math.round(morph * 100)}%`]],
         field: () => [['strands', form.strands], ['points', form.n.toLocaleString('en-US')], ['turn', heading()], ['morph', `${Math.round(morph * 100)}%`]],
         ring: () => [['words', form.wordCount ?? 0], ['files', files.length], ['board', state.project.board.items.length], ['turn', heading()]],

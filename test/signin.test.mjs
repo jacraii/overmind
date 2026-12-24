@@ -62,11 +62,13 @@ test('the real Codex hands over a page at OpenAI, and stopping cleans up', async
 
 test('a ping works in any chat, by other names, and for everyone', () => {
   const fake = (id, more) => ({ id, name: id, connected: true, run: () => new Promise(() => {}), ...more });
-  const hub = new Hub(new Store(temp()), [fake('claude'), fake('astra'), fake('practice', { practice: true })]);
+  const hub = new Hub(new Store(temp()), [fake('claude'), fake('astra')]);
   assert.deepEqual(hub.route('claude', 'hello'), ['claude']);
   assert.deepEqual(hub.route('claude', '@astra look'), ['astra']);
   assert.deepEqual(hub.route('claude', '@ChatGPT and @claude'), ['astra', 'claude']);
   assert.deepEqual(hub.route('claude', 'hey @all'), ['claude', 'astra']);
   assert.deepEqual(hub.route('claude', 'mail me@all.com'), ['claude']);
   assert.deepEqual(hub.route('everyone', '@codex go'), ['astra']);
+  for (const a of hub.agents.values()) a.connected = false;
+  assert.deepEqual(hub.route('everyone', 'hi'), ['claude', 'astra'], 'with nobody signed in, each one says so');
 });

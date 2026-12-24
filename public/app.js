@@ -56,7 +56,7 @@ function format(text) {
 const link = ({ href, site, cite, text }) => el('a', { href, title: href, className: cite ? 'cite' : '', target: '_blank', rel: 'noopener noreferrer', textContent: text, data: { site } });
 const inline = (s) => pieces(s).flatMap((p) => p.href ? link(p) : p.code ? el('code', { textContent: p.code }) : p.bold ? el('strong', {}, ...inline(p.bold)) : p.italic ? el('em', {}, ...inline(p.italic)) : p.text.split(PINGS).map((w, i) => (i % 2 ? tint(el('b', { className: 'at', textContent: w }), idOf(w.slice(1))) : w)));
 // Who a ping reaches, and the other names people type for them
-const PINGS = /(?<![\w@])(@(?:claude|astra|practice|chatgpt|codex|gpt|all|everyone)\b)/i;
+const PINGS = /(?<![\w@])(@(?:claude|astra|chatgpt|codex|gpt|all|everyone)\b)/i;
 const idOf = (name) => ({ chatgpt: 'astra', codex: 'astra', gpt: 'astra', all: 'user', everyone: 'user' })[name.toLowerCase()] ?? name.toLowerCase();
 
 const agent = (id) => state.agents.find((a) => a.id === id);
@@ -83,7 +83,7 @@ function render() {
   when('stage', [state], () => stage.update(state, tags(pending)));
   when('diagrams', state, () => diagrams.update(state));
   when('windows', state, () => windows.update(state));
-  when('backup', state.backup, drawBackup);
+  when('backup', [state.backup, state.saved], drawBackup);
   when('files', [project.id, project.path, !!project.turn], loadFiles);
   announce(pending);
   readAloud(project);
@@ -130,7 +130,7 @@ const keys = Object.keys(FORMS);
 function headline() {
   if (!FORMS[stage.form]) return;
   const mood = document.body.dataset.mood, { rows, fps, clock } = stage.info();
-  $('tag').textContent = reel >= 0 && REELS[kind].counted ? `${reel + 1} / ${REELS[kind].list.length}` : `VIEW-${String(keys.indexOf(stage.form) + 1).padStart(2, '0')}`;
+  $('tag').textContent = `VIEW-${String(keys.indexOf(stage.form) + 1).padStart(2, '0')}`;
   $('rec').textContent = { waiting: 'needs you', working: 'working', calm: 'live' }[mood];
   $('headline').textContent = FORMS[stage.form][1];
   $('subline').textContent = `${film ? 'overmind' : state.project.name.toLowerCase()} · ${fps} fps · t+${clock.toFixed(1)}s`;
@@ -146,11 +146,11 @@ function recolor(id) {
 function pickForm(id) { recolor(id); stage.go(id); document.querySelectorAll('#forms button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.form === id)); if (state) headline(); }
 
 function drawRooms() {
-  const real = state.agents.filter((a) => a.connected && !a.practice).length;
+  const real = state.agents.filter((a) => a.connected).length;
   const entry = (id, name, note, status) => tint(el('button', { className: 'room', 'aria-current': room === id, data: { status }, onclick: () => { drafts.set(room, $('text').value); room = id; $('text').value = drafts.get(id) ?? ''; grow(); drawTray(); document.body.dataset.view = 'chat'; tabs(); render(); } },
     el('span', {}, el('strong', { textContent: name }), el('small', { textContent: note }))), id === 'everyone' ? 'user' : id);
-  $('rooms').replaceChildren(entry('everyone', 'Everyone', real ? `${real} connected` : 'Practice only', 'idle'),
-    ...state.agents.map((a) => entry(a.id, a.name, a.practice && a.status === 'idle' ? a.maker : a.connected || a.practice ? SAYS[a.status] : a.signing?.url ? 'Signing in' : 'Sign in', a.status)));
+  $('rooms').replaceChildren(entry('everyone', 'Everyone', real ? `${real} connected` : 'Nobody yet', 'idle'),
+    ...state.agents.map((a) => entry(a.id, a.name, a.connected ? SAYS[a.status] : a.signing?.url ? 'Signing in' : 'Sign in', a.status)));
 }
 
 // Each maker's own page does the sign-in. This app only starts it and hears whether it worked.
@@ -168,7 +168,7 @@ function signInCard(a) {
 }
 let here = null;
 function arrived(agents) {
-  const now = agents.filter((a) => a.connected && !a.practice).map((a) => a.id);
+  const now = agents.filter((a) => a.connected).map((a) => a.id);
   if (here) for (const id of now) if (!here.includes(id) && signing.has(id)) { toast(`${nameOf(id)} is connected. Say hi.`); if (sound) beep(440, 660, 880); }
   here = now; signing.clear(); for (const a of agents) if (a.signing) signing.add(a.id);
 }
@@ -184,7 +184,7 @@ function drawMessages() {
     const cards = (room === 'everyone' ? state.agents : [a]).filter((x) => !x.connected && PAGES[x.id]).map(signInCard);
     return box.replaceChildren(el('div', { className: 'empty' },
       el('h2', { textContent: off ? `${a.name} isn't connected` : room === 'everyone' ? 'Talk to all your agents here' : `Chat with ${nameOf(room)}` }),
-      off ? null : el('p', { textContent: a?.practice ? 'A scripted bot for trying the three review buttons. It isn\'t AI and changes no files.' : 'Every agent reads the project board first, so you never have to repeat what another one did. Type @ to ping just one.' }),
+      off ? null : el('p', { textContent: 'Every agent reads the project board first, so you never have to repeat what another one did. Type @ to ping just one.' }),
       ...cards));
   }
   box.replaceChildren(...list.map((m) => {
@@ -263,7 +263,7 @@ const duetBox = el('div', { className: 'duet' }), picked = new Map();
 function drawDuet() {
   const d = state.duet, act = (action, more) => async (e) => { e.currentTarget.disabled = true; const b = e.currentTarget; await post('/api/duet', { action, ...more?.() }); b.disabled = false; };
   if (!d) return duetBox.replaceChildren();
-  const ready = state.agents.filter((a) => a.connected).sort((a, b) => a.practice - b.practice);
+  const ready = state.agents.filter((a) => a.connected);
   const card = (t) => {
     const who = el('select', { 'aria-label': 'Who does it', onchange: (e) => picked.set(t.number, e.target.value) }, ...ready.map((a) => el('option', { value: a.id, textContent: a.name, selected: (picked.get(t.number) ?? ready[0]?.id) === a.id })));
     return el('article', { className: 'task', data: { status: t.status } }, el('strong', { textContent: t.title }), t.text && el('pre', { textContent: t.text, tabIndex: 0 }), el('small', { textContent: `#${t.number}${t.status === 'working' ? `. ${nameOf(t.agent)} is on it` : t.note ? `. ${t.note}` : ''}` }),
@@ -292,6 +292,7 @@ function drawBoard() {
   const outcome = { approved: 'Approved', declined: 'Declined', changes: 'Changes asked', expired: 'Closed without an answer' };
   $('board').replaceChildren(
     el('div', {}, el('h2', { textContent: 'Project board' }), el('p', { className: 'none', textContent: board.goal || 'Every agent reads this before it starts.' })),
+    el('div', { className: 'row' }, el('button', { className: 'quiet', textContent: 'Open folder', title: state.project.path, onclick: () => post('/api/project/show') }), el('button', { className: 'quiet', textContent: 'Remove project', onclick: () => confirm(`Take ${state.project.name} off the list? Its files stay in their folder. Adding that folder again brings the chats back.`) && post('/api/project/remove') })),
     duetBox, group('Doing now', 'doing', 'Nothing in progress.'),
     el('div', {}, group('Up next', 'next', 'Add the first thing you want done.'), adder('Add something to do', (text) => ({ add: [{ text, status: 'next' }] }))),
     group('Done', 'done', 'Finished work shows up here.'),
@@ -318,12 +319,12 @@ function drawUsage() {
 }
 
 function drawBackup() {
-  const b = state.backup, line = $('backup');
-  line.hidden = !b?.on; if (!b?.on) return;
-  line.dataset.bad = !!b.error; line.textContent = b.error ? 'Game backup failed' : `Game backed up ${time(b.at)}`;
-  line.title = b.error ?? `Checks every 10 minutes and keeps the last 30 versions in ${b.to}. Press to check now.`;
+  const b = state.backup, s = state.saved, line = $('backup'), bad = s?.error ?? (b?.on ? b.error : null);
+  line.hidden = !s?.at && !bad; if (line.hidden) return;
+  line.dataset.bad = !!bad; line.textContent = bad ? 'Backup needs a look' : `Backed up ${time(s.at)}`;
+  line.title = bad ?? `Chats and project files are copied every 10 minutes, and before every change you approve, to ${s.to}.${b?.on ? ` Roblox games go to ${b.to}.` : ''} Press to do it now.`;
 }
-$('backup').onclick = async () => { if (await post('/api/backup')) toast('Your game is backed up.'); };
+$('backup').onclick = async () => { const why = state.saved?.error; if (await post('/api/backup')) toast(why ? 'Backed up. The problem is gone.' : 'Everything is backed up.'); };
 
 async function loadFiles() { try { const res = await fetch('/api/map'); if (res.ok) { stage.files((await res.json()).files); } } catch { /* the lost-connection message covers this */ } }
 
@@ -388,23 +389,19 @@ document.body.classList.toggle('glass', kept.glass); stage.options.dots = kept.d
 const pressed = (e) => { const b = e.target.closest?.('button, select, summary, [role=button]'); return kept.clicks && b && !b.disabled; };
 addEventListener('pointerdown', (e) => pressed(e) && click(false)); addEventListener('pointerup', (e) => pressed(e) && click(true));
 addEventListener('click', (e) => e.detail === 0 && e.isTrusted && pressed(e) && click(false)); // pressed with the keyboard
-let cycle = false, cycled = 0, cuts = false;
-for (const id of ['labels', 'spin']) { flip(id, true); $(id).onclick = () => { stage.options[id] = !stage.options[id]; flip(id, stage.options[id]); stage.refresh(); }; }
-flip('sound', false); flip('cycle', false); flip('cuts', false);
-$('cuts').onclick = () => { cuts = !cuts && !still.matches; cycled = 0; stage.options.quick = cuts; flip('cuts', cuts); };
-$('cycle').onclick = () => { cycle = !cycle; cycled = 0; flip('cycle', cycle); };
+let cycled = 0;
+for (const id of ['labels']) { flip(id, true); $(id).onclick = () => { stage.options[id] = !stage.options[id]; flip(id, stage.options[id]); stage.refresh(); }; }
+flip('sound', false);
 const nextForm = () => { cycled = 0; pickForm(keys[(keys.indexOf(stage.form) + 1) % keys.length]); };
 $('stage').onclick = () => film || nextForm();
 $('forms').append(...keys.map((id) => el('button', { textContent: FORMS[id][0], data: { form: id }, onclick: () => { cycled = 0; pickForm(id); } })));
 pickForm(stage.form);
-setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || cuts || (document.body.classList.contains('show') && !film)) && (cycled += 0.25) >= (cuts ? 1 : 9)) nextForm(); } }, 250);
+setInterval(() => { if (state && !document.hidden) { headline(); if (document.body.classList.contains('show') && !film && (cycled += 0.25) >= 9) nextForm(); } }, 250);
 
 // The opening, made for recording: a black screen, the letter, then the dots build the ship while the camera moves in.
 // The recordings: black, the letter, the card, then the scenes. Times are in milliseconds.
 const REELS = {
   intro: { black: 2000, letter: {}, list: ['ship'] },
-  /** The best scenes, best first. */
-  top12: { black: 2000, letter: {}, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'layers', 'hole', 'helix', 'swarm', 'field', 'warp', 'wires', 'brain'], hold: (id) => (id === 'ship' ? 12000 : 6000), counted: true, finale: true },
   /** Exactly 15 seconds, cut like a launch film: the letter, the ship, then one question per scene, told a word or two at a time around the screen, then a plain light page. It has its own music.
       Each line is [when, words, across %, down %]. */
   story: { black: 200, letter: { step: 13, read: 895, card: 1500 }, list: ['ship', 'brain', 'wheel', 'galaxy', 'helix', 'swarm', 'warp'],
@@ -416,16 +413,15 @@ function quiet() { music?.pause(); music = null; }
 function cue(which = 'intro') {
   kind = which; reel = -1; $('cue').classList.add('wait'); $('cue').classList.remove('go', 'end'); $('cue-say').textContent = 'Getting it ready';
   $('says').textContent = ''; clearEnding(); quiet(); if (REELS[which].music) { music = new Audio(REELS[which].music); music.preload = 'auto'; }
-  film += 1; stage.film(false); document.body.classList.remove('finale', 'clean'); document.body.classList.add('film'); document.body.dataset.view = 'live'; $('boot').hidden = true; $('cue').hidden = false; show(true); pickForm('brain');
+  film += 1; stage.film(false); document.body.classList.remove('clean'); document.body.classList.add('film'); document.body.dataset.view = 'live'; $('boot').hidden = true; $('cue').hidden = false; show(true); pickForm('brain');
   const take = film; stage.prepare(REELS[kind].list, () => film === take).then((ready) => { if (!ready) return; $('cue').classList.remove('wait'); $('cue-say').textContent = 'Start your recording, then press Space.'; });
 }
 // Scenes change on a fixed schedule, so the length always comes out the same
 function play(n) {
-  const take = film, { list, hold, pace, finale, says, end } = REELS[kind];
+  const take = film, { list, hold, pace, says, end } = REELS[kind];
   $('says').replaceChildren(); document.body.classList.toggle('clean', Boolean(says));
   for (const [at, words, x, y] of says?.[list[n]] ?? []) { const put = () => { if (film !== take || reel !== n) return; const line = el('span', { textContent: words }); line.style.left = `${x}%`; line.style.top = `${y}%`; $('says').append(line); }; setTimeout(put, at); }
   if (n === list.length && end) return ending(take, end);
-  if (n === list.length && finale) { document.body.classList.add('finale'); stage.win(true); return; }
   if (n === list.length) { $('cue').hidden = false; $('cue').classList.add('end'); $('cue-say').textContent = 'overmind'; reel = -1; return; }
   reel = n; stage.film(true, pace); pickForm(list[n]); $('cue').hidden = true;
   if (hold) { due += hold(list[n]); if (end && n === list.length - 1) setTimeout(() => { if (film === take) $('end').hidden = false; }, due - performance.now() - end.open); setTimeout(() => film === take && play(n + 1), due - performance.now()); }
@@ -441,11 +437,11 @@ function roll() {
   if (innerHeight < screen.height) document.documentElement.requestFullscreen?.().catch(() => {}); $('cue').classList.add('go'); music?.play().catch(() => {}); const take = film, { black, letter } = REELS[kind];
   setTimeout(() => { if (film !== take) return; boot(() => { if (film !== take) return; due = performance.now(); play(0); }, letter); $('cue').hidden = true; }, black);
 }
-function cut() { quiet(); clearEnding(); $('says').textContent = ''; film = 0; reel = -1; stage.film(false); document.body.classList.remove('film', 'finale', 'clean'); if (!FORMS[stage.form]) pickForm('brain'); $('cue').hidden = $('boot').hidden = true; }
+function cut() { quiet(); clearEnding(); $('says').textContent = ''; film = 0; reel = -1; stage.film(false); document.body.classList.remove('film', 'clean'); if (!FORMS[stage.form]) pickForm('brain'); $('cue').hidden = $('boot').hidden = true; }
 const waiting = () => !$('cue').hidden && !['go', 'wait', 'end'].some((c) => $('cue').classList.contains(c));
 for (const b of $('record').querySelectorAll('button')) b.addEventListener('click', () => ($('record').open = false));
 addEventListener('pointerdown', (e) => { if (!$('record').contains(e.target)) $('record').open = false; });
-$('intro').onclick = () => cue(); $('top12').onclick = () => cue('top12'); $('story').onclick = () => cue('story'); $('cue').onclick = () => waiting() && roll();
+$('intro').onclick = () => cue(); $('story').onclick = () => cue('story'); $('cue').onclick = () => waiting() && roll();
 addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && waiting()) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(kind); });
 
 // How much of the current project's board is finished. When it goes up, the dots celebrate.
@@ -486,7 +482,7 @@ let offered = [], chosen = 0;
 const typed = () => box.value.slice(0, box.selectionStart).match(/(?:^|[^\w@])@([\w-]*)$/);
 function offer() {
   const part = typed()?.[1].toLowerCase();
-  offered = part === undefined || !state ? [] : [...state.agents.map((a) => ({ id: a.id, name: a.name, note: a.connected ? a.practice ? 'Scripted, not AI' : SAYS[a.status] : 'Not signed in', words: [a.id, ...(a.id === 'astra' ? ['chatgpt', 'codex', 'gpt'] : [])] })), { id: 'all', name: 'Everyone', note: 'All connected AIs', words: ['all', 'everyone'] }].filter((o) => o.words.some((w) => w.startsWith(part)));
+  offered = part === undefined || !state ? [] : [...state.agents.map((a) => ({ id: a.id, name: a.name, note: a.connected ? SAYS[a.status] : 'Not signed in', words: [a.id, ...(a.id === 'astra' ? ['chatgpt', 'codex', 'gpt'] : [])] })), { id: 'all', name: 'Everyone', note: 'All connected AIs', words: ['all', 'everyone'] }].filter((o) => o.words.some((w) => w.startsWith(part)));
   chosen = 0; drawOffer();
 }
 function drawOffer() {
@@ -577,9 +573,16 @@ $('mic').onclick = async () => {
 };
 $('stop').onclick = () => post('/api/stop');
 $('project').onchange = (e) => post('/api/project/open', { projectId: e.target.value });
-$('add-project').onclick = () => $('project-dialog').showModal();
-$('project-cancel').onclick = () => $('project-dialog').close();
-$('project-form').onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target); if (await post('/api/project/add', { path: f.get('path'), name: f.get('name') })) { e.target.reset(); $('project-dialog').close(); } else $('project-dialog').close(); };
+// Making a project. With none yet, this window stays open, because there is nothing else to show.
+const picker = $('project-dialog');
+$('add-project').onclick = () => { $('project-cancel').hidden = false; picker.showModal(); };
+$('project-cancel').onclick = () => picker.close();
+picker.addEventListener('cancel', (e) => { if (!state) e.preventDefault(); });
+for (const [id, url] of [['new-form', '/api/project/new'], ['project-form', '/api/project/add']]) $(id).onsubmit = async (e) => {
+  e.preventDefault(); const form = e.target;
+  if (await post(url, Object.fromEntries(new FormData(form)))) { form.reset(); picker.close(); $('project-bad').textContent = ''; room = 'everyone'; if (state) render(); $('text').focus(); }
+  else $('project-bad').textContent = $('toast').textContent; // the usual message would sit behind this window
+};
 
 function show(on) { if (!on && film) cut(); document.body.classList.toggle('show', on); $('leave').hidden = !on; if (!on && document.fullscreenElement) document.exitFullscreen(); }
 $('show').onclick = () => { const on = !document.body.classList.contains('show'); show(on); if (on) document.documentElement.requestFullscreen?.().catch(() => {}); };
@@ -592,6 +595,7 @@ let lost;
 events.onmessage = (e) => {
   clearTimeout(lost);
   const d = JSON.parse(e.data);
+  if (d.type === 'state' && !d.state.project) { if (state) return location.reload(); $('project-cancel').hidden = true; if (!picker.open) picker.showModal(); return; }
   if (d.type === 'state') { const first = !state, before = shipped(); state = d.state; render(); if (!first && !film && state.project.id === before.id && shipped().n > before.n) stage.win(); if (first) { if (Object.hasOwn(REELS, location.hash.slice(1))) cue(location.hash.slice(1)); else boot(); } } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
 };
 events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Overmind again.'), 3000); };
