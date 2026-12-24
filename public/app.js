@@ -350,9 +350,9 @@ setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || c
 const REELS = {
   intro: { black: 2000, letter: {}, list: ['ship'] },
   /** The best scenes, best first. */
-  top12: { black: 2000, letter: {}, list: ['ship', 'city', 'wheel', 'galaxy', 'layers', 'hole', 'helix', 'swarm', 'field', 'warp', 'wires', 'brain'], hold: (id) => (id === 'ship' ? 12000 : 6000), counted: true },
+  top12: { black: 2000, letter: {}, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'layers', 'hole', 'helix', 'swarm', 'field', 'warp', 'wires', 'brain'], hold: (id) => (id === 'ship' ? 12000 : 6000), counted: true },
   /** Exactly 20 seconds, for a story. */
-  story: { black: 300, letter: { step: 19, read: 700, card: 1000 }, list: ['ship', 'city', 'wheel', 'galaxy', 'helix', 'swarm', 'field', 'warp', 'hole'], hold: (id) => ({ ship: 4900, hole: 2300 })[id] ?? 1050, pace: { ship: 2.4, other: 0.4 } },
+  story: { black: 300, letter: { step: 25, read: 1000, card: 1350 }, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'helix', 'swarm', 'field', 'warp', 'hole'], hold: (id) => ({ ship: 4600, hole: 2200 })[id] ?? 950, pace: { ship: 2.4, other: 0.4 } },
 };
 let film = 0, reel = -1, kind = 'intro', due = 0;
 function cue(which = 'intro') {
@@ -377,7 +377,7 @@ $('intro').onclick = () => cue(); $('top12').onclick = () => cue('top12'); $('st
 addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && waiting()) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(kind); });
 
 // The start-up letter. It names the agents that are really connected.
-function boot(done, { step = 33, read = 1500, card: shown = 1700 } = {}) {
+function boot(done, { step = 38, read = 1900, card: shown = 2200 } = {}) {
   if (still.matches || (!done && (film || sessionStorage.getItem('booted')))) return done?.();
   sessionStorage.setItem('booted', '1');
   const names = state.agents.filter((a) => a.connected).map((a) => a.name), letter = `Dear human,\n\nYou say it once.\nThe whole team remembers.\n\nReady when you are,\n${film ? 'Overmind' : names.join(' and ')}`;

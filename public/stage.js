@@ -58,7 +58,7 @@ export function createStage(canvas, under) {
   const touched = () => new Set(Object.values(state?.project.rooms ?? {}).flat().flatMap((m) => m.files ?? []).map((p) => p.replaceAll('\\', '/')));
 
   // The reel's scenes, made ahead so nothing stutters while it's being recorded. The ships and the network draw their own detail.
-  const FINE = { hole: X.hole, galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, field: F.field, brain: make.brain, city: make.city, swarm: make.swarm, wires: make.wires };
+  const FINE = { hole: X.hole, ribbon: X.ribbon, galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, field: F.field, brain: make.brain, city: make.city, swarm: make.swarm, wires: make.wires };
   const push = () => (name === 'ship' ? 0.8 + 0.3 * smoother(shot / 12) : 0.94 + 0.16 * smoother(shot / 6));
   const made = (id) => reel?.[id] ?? make[id]();
 
