@@ -2,6 +2,7 @@
   "name": "overmind",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "One local screen for all your coding agents: chats, a shared project board, reviews and real usage.",
   "engines": {
