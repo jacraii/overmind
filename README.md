@@ -9,7 +9,8 @@ One screen for talking to your coding agents, watching them work and deciding wh
 - **Group chat and solo chats.** Message everyone, one agent, or use `@claude`.
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
 - **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you.
-- **Mindview.** Up to 170,000 dots that turn into 34 scenes, from a brain to a city, a galaxy, a storm at sea and fish that become birds. Each scene gives the screen its own color. Click the picture or a scene button to change it. The names in Swarm, Wires, Words, Network, Files and Days come from your real project, and City has one lit tower per file (the first 150). Everything else, such as the small robots in Swarm, is decoration.
+- **Mindview.** Up to 170,000 dots that turn into 35 scenes, from a brain to a city, a galaxy, a storm at sea and fish that become birds. Each scene gives the screen its own color. Click the picture or a scene button to change it. The names in Swarm, Wires, Words, Network, Files, Days and Duet come from your real project, and City has one lit tower per file (the first 150). Everything else, such as the small robots in Swarm, is decoration.
+- **Duet link.** Give Claude Duet a task from anywhere. Duet opens a GitHub issue whose title starts with `Duet:`, it shows up on the board here, and you press Start and pick an agent. Progress and results go back to the issue. Off until you turn it on. It needs the [GitHub CLI](https://cli.github.com) signed in and a private repo, and only takes tasks from the repo's owner or an app they installed. Tested with a hand-made issue, not yet with Duet itself.
 - **Live diagrams.** Agents, the board, a map of your project's files, every review and how you answered, tokens per day, your computer's processor and memory, how long replies took, and the messages you sent.
 
 ![Six of the scenes: city, swarm, code wheel, bubbles, DNA and light tree](docs/scenes.jpg)
@@ -42,7 +43,7 @@ Claude's work here counts toward your normal Claude plan limits. API keys are re
 
 ## Privacy
 
-The app only accepts connections from the computer it runs on. Chats and boards stay in the `data` folder, which is never uploaded to GitHub. What you send to an agent goes to the company that makes it.
+The app only accepts connections from the computer it runs on. Chats and boards stay in the `data` folder, which is never uploaded to GitHub. What you send to an agent goes to the company that makes it. If you turn on the Duet link, task updates and the agent's final reply are posted to your private GitHub repo.
 
 ## For developers
 

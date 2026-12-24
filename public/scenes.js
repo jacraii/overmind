@@ -1,4 +1,4 @@
-// More forms for the big picture, after the owner's reference videos. "Swarm" and "Wires" use the app's records; the rest are for looks.
+// More forms for the big picture, after the owner's reference videos. "Swarm", "Wires" and "Duet" use the app's records; the rest are for looks.
 import { TAU, blank, grey, mix, rgb, seeded } from '/forms.js';
 
 const ramp = (list, t) => { const n = Math.max(0, Math.min(0.9999, t)) * (list.length - 1), a = Math.floor(n); return mix(list[a], list[a + 1], n - a); };
@@ -234,4 +234,19 @@ export function earth() {
   }
   for (let i = 0; i < 64; i++) for (let j = 0; j < 20; j++) { const q = (m, n) => { const a = (m / 64) * TAU, b = (n / 20) * (Math.PI / 2); return [Math.cos(a) * Math.cos(b) * R * 0.992, cy + Math.sin(b) * R * 0.992, Math.sin(a) * Math.cos(b) * R * 0.992, 0, 0]; }; solid.push(...q(i, j), ...q(i + 1, j), ...q(i + 1, j + 1), ...q(i, j), ...q(i + 1, j + 1), ...q(i, j + 1)); }
   f.solid = new Float32Array(solid); return f;
+}
+
+// Your phone, GitHub and this computer. The boxes are real tasks: waiting in the middle, being worked on at the right, on their way back at the left.
+export function duet(tasks) {
+  const parts = [], teal = '#5fe3d0', coral = '#ff9a78', box = (x, y, w, h, c, weight) => { for (const [a, b] of [[[x - w, y - h], [x + w, y - h]], [[x + w, y - h], [x + w, y + h]], [[x + w, y + h], [x - w, y + h]], [[x - w, y + h], [x - w, y - h]]]) parts.push(line([...a, 0], [...b, 0], c, 0.012, weight)); };
+  box(-1.5, -0.12, 0.23, 0.46, '#e9fffb', 5); box(-1.5, -0.12, 0.2, 0.4, '#2f8f86', 2); parts.push(line([-1.55, 0.31, 0], [-1.45, 0.31, 0], '#ffffff', 0.008, 5), script(-1.66, -1.34, -0.46, 0.2, 12, teal, 9));
+  box(1.45, -0.02, 0.44, 0.31, '#ffe9df', 5); box(1.45, -0.02, 0.41, 0.28, '#8a4a38', 2); parts.push(line([1.45, -0.33, 0], [1.45, -0.5, 0], '#ffe9df', 0.05, 8), line([1.24, -0.51, 0], [1.66, -0.51, 0], '#ffe9df', 0.018, 8), script(1.07, 1.83, -0.27, 0.23, 11, '#ffc4ae', 8));
+  // A cloud made of rings
+  for (const [x, y, d] of [[-0.24, 0.66, 0.15], [0, 0.75, 0.22], [0.24, 0.67, 0.16]]) parts.push([d * 7, (r) => { const a = r() * TAU, q = r() < 0.5 ? 1 : Math.sqrt(r()); return [x + Math.cos(a) * d * q, Math.max(0.54, y + Math.sin(a) * d * q), gauss(r) * 0.06, dim('#ffffff', q === 1 ? 0.9 : 0.35)]; }]);
+  const flow = (p, c) => { for (let k = 0; k < 9; k++) { const o = (k - 4) * 0.012; parts.push(curve(p.map(([x, y]) => [x, y + o, o * 2]), (t, r) => dim(c, 0.35 + r() * 0.75), 0.006, 1.6)); } };
+  flow([[-1.24, 0.1], [-0.95, 0.75], [-0.7, 0.72], [-0.4, 0.68]], teal); flow([[0.42, 0.68], [0.7, 0.72], [0.9, 0.75], [1.05, 0.33]], teal); flow([[1.1, -0.4], [0.6, -0.95], [-0.7, -0.95], [-1.24, -0.42]], coral);
+  parts.push([5, (r) => { const x = (r() * 2 - 1) * 2.1, z = (r() * 2 - 1) * 0.9; return [x, -0.92 + Math.sin(x * 7 + z * 5) * 0.012, z, dim(mix(teal, coral, (x + 2.1) / 4.2), 0.08 + r() ** 4 * 0.7)]; }]);
+  const at = { new: [0, 0.32, '#1f8f86', 'waiting'], working: [1.45, 0.5, '#c9425a', 'working'], finished: [0, -0.62, '#c98a35', 'check it'] }, boxed = [], num = (s) => tasks.filter((t) => t.status === s).length;
+  for (const [status, [x, y, color, kind]] of Object.entries(at)) tasks.filter((t) => t.status === status).slice(-3).forEach((t, i) => boxed.push({ kind, name: t.title, color, at: [x, y - (status === 'new' ? i * 0.24 : i * -0.24), 0] }));
+  return compose(120000, { size: 1.3, alpha: 0.8, tilt: 0.02, flat: true, kind: 2, fit: 0.76, boxed, notes: [{ t: 'duet', at: [-1.5, 0.36, 0] }, { t: 'github', at: [0.1, 0.96, 0] }, { t: 'this computer', at: [1.86, -0.3, 0] }], facts: [['waiting', num('new')], ['working', num('working')], ['to check', num('finished')]] }, 64, parts);
 }

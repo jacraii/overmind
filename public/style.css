@@ -3,7 +3,7 @@
 @font-face { font-family: VT323; src: url(/crt.woff2) format("woff2"); font-display: block; }
 :root {
   --line: #2b2724; --edge: #59524c; --text: #f4f1ec; --soft: #a39c93; --coral: #e07b57; --gold: #f5c451;
-  --claude: var(--coral); --astra: #8f80ff; --practice: #b9b4aa; --user: #fff;
+  --claude: var(--coral); --astra: #8f80ff; --practice: #b9b4aa; --user: #fff; --duet: #5fe3d0;
   --mono: "JetBrains Mono", Consolas, monospace; --title: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
   color-scheme: dark;
 }
@@ -125,6 +125,10 @@ body[data-view=desk] .board { display: grid; gap: 16px; align-content: start; } 
 .board li .x { border: 0; color: var(--soft); font-weight: 400; } .board li .x:hover { color: #fff; background: #1a1614; }
 .board .none { color: var(--soft); } .board form { display: flex; gap: 6px; margin-top: 6px; }
 .past summary { cursor: pointer; color: var(--soft); } .past li { display: block; }
+
+.duet { display: grid; gap: 8px; justify-items: start; } .duet > :is(h3, article, p) { width: 100%; } .duet h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; }
+.duet .bad { color: var(--gold); } .task { border-left: 2px solid var(--duet); padding: 2px 0 2px 10px; display: grid; gap: 6px; overflow-wrap: anywhere; } .task[data-status=working] { border-color: var(--coral); } .task[data-status=finished] { border-color: var(--gold); }
+.task pre { max-height: 130px; } .task small { color: var(--soft); } .task .row { display: flex; gap: 6px; } .task select { width: auto; flex: 1; min-width: 0; }
 
 /* A review is the one solid block of color on the screen */
 #reviews { max-height: 62%; overflow-y: auto; flex: none; } #reviews:not(:empty) { margin-top: 13px; }

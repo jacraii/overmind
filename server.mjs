@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store } from './lib/store.mjs';
 import { Hub, UserError } from './lib/hub.mjs';
+import { Duet, findRepo } from './lib/duet.mjs';
 import { createMonitor, listFiles } from './lib/system.mjs';
 import { createClaude } from './lib/agents/claude.mjs';
 import { createPractice } from './lib/agents/practice.mjs';
@@ -48,6 +49,7 @@ export function createServer(hub, { port }) {
     '/api/stop': (b) => hub.stop(b.projectId),
     '/api/review': (b) => hub.decide(b.projectId, b.reviewId, b.decision, b.note),
     '/api/board': (b) => hub.editBoard(b.projectId, b.change ?? {}),
+    '/api/duet': (b) => { if (!hub.duet) throw new UserError('The Duet link isn\'t running.'); return hub.duet.act(b); },
     '/api/agents/check': async () => { await Promise.all([...hub.agents.values()].map((a) => a.refresh())); hub.changed(); },
     '/api/project/add': (b) => {
       const folder = path.resolve(String(b.path ?? '').trim().replace(/^"|"$/g, ''));
@@ -108,6 +110,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const server = createServer(hub, { port: () => PORT });
   server.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.log(`Already running at ${url}`); open(); } else throw e; });
   server.listen(PORT, '127.0.0.1', () => { console.log(`AI Command Center is running at ${url}\nKeep this window open. Close it to stop.`); open(); });
+  findRepo(ROOT).then((repo) => { const duet = new Duet(hub, { repo }); hub.changed(); return duet.start(); });
   Promise.all(agents.map((a) => a.refresh())).then(() => hub.changed());
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { for (const id of hub.running.keys()) hub.stop(id); store.flush(); process.exit(0); });
 }

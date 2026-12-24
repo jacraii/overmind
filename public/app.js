@@ -53,7 +53,7 @@ const inline = (s) => s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).map((t)
   t.length > 2 && t.startsWith('`') ? el('code', { textContent: t.slice(1, -1) }) : t.length > 4 && t.startsWith('**') ? el('strong', { textContent: t.slice(2, -2) }) : t);
 
 const agent = (id) => state.agents.find((a) => a.id === id);
-const nameOf = (id) => (id === 'user' ? 'You' : agent(id)?.name ?? id);
+const nameOf = (id) => (id === 'user' ? 'You' : id === 'duet' ? 'Duet' : agent(id)?.name ?? id);
 const time = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // Redraw a section only when its data changed, so typing is never interrupted.
@@ -68,6 +68,7 @@ function render() {
   when('messages', [project.id, room, project.rooms[room]], drawMessages);
   when('reviews', pending, () => drawReviews(pending));
   when('board', [project.id, project.board, project.reviews.filter((r) => r.status !== 'pending')], drawBoard);
+  when('duet', [{ ...state.duet, checkedAt: 0 }, project.name, agents.map((a) => a.connected)], drawDuet);
   when('usage', [usage, agents.map((a) => a.connected), Math.floor(Date.now() / 60000)], drawUsage);
   when('activity', project.activity, () => $('activity').replaceChildren(...(project.activity.length ? project.activity.slice(-5).map((a) => el('li', { textContent: `[${stamp(a.at)}] ${nameOf(a.agent)}: ${a.text}` })) : [el('li', { textContent: 'nothing has happened yet' })])));
   when('stage', [state], () => stage.update(state, tags(pending)));
@@ -179,6 +180,26 @@ function drawReviews(pending) {
   }));
 }
 
+// Tasks Duet left on GitHub. Each one shows in full before you can start it.
+const duetBox = el('div', { className: 'duet' }), picked = new Map();
+function drawDuet() {
+  const d = state.duet, act = (action, more) => async (e) => { e.currentTarget.disabled = true; const b = e.currentTarget; await post('/api/duet', { action, ...more?.() }); b.disabled = false; };
+  if (!d) return duetBox.replaceChildren();
+  const ready = state.agents.filter((a) => a.connected).sort((a, b) => a.practice - b.practice);
+  const card = (t) => {
+    const who = el('select', { 'aria-label': 'Who does it', onchange: (e) => picked.set(t.number, e.target.value) }, ...ready.map((a) => el('option', { value: a.id, textContent: a.name, selected: (picked.get(t.number) ?? ready[0]?.id) === a.id })));
+    return el('article', { className: 'task', data: { status: t.status } }, el('strong', { textContent: t.title }), t.text && el('pre', { textContent: t.text, tabIndex: 0 }), el('small', { textContent: `#${t.number}${t.status === 'working' ? `. ${nameOf(t.agent)} is on it` : t.note ? `. ${t.note}` : ''}` }),
+      t.status !== 'working' && el('div', { className: 'row' }, t.status === 'finished' ? el('button', { textContent: 'Done', onclick: act('done', () => ({ number: t.number })) }) : who,
+        el('button', { className: t.status === 'finished' ? 'quiet' : '', textContent: t.status === 'finished' ? 'Run again' : 'Start', title: `Runs in ${state.project.name}`, onclick: act('start', () => ({ number: t.number, agentId: t.status === 'finished' ? t.agent : who.value })) }),
+        t.status === 'new' && el('button', { className: 'quiet', textContent: 'Hide', onclick: act('hide', () => ({ number: t.number })) })));
+  };
+  const open = d.tasks.filter((t) => t.status !== 'done');
+  duetBox.replaceChildren(el('h3', {}, 'From Duet', el('button', { className: 'switch', role: 'switch', 'aria-checked': d.on, 'aria-label': 'Get tasks from Duet', onclick: act(d.on ? 'off' : 'on') })),
+    ...(d.error ? [el('p', { className: 'bad', textContent: d.error })] : []),
+    ...(open.length ? [el('p', { className: 'none', textContent: `Tasks run in the open project, ${state.project.name}.` }), ...open.map(card)] : [el('p', { className: 'none', textContent: !d.on ? 'Off. Turn it on to get tasks you give Duet.' : `No tasks yet. Ask Duet to open a GitHub issue in ${d.repo} with a title that starts with "Duet:".` })]),
+    ...(d.on ? [el('button', { className: 'quiet', textContent: 'Check now', onclick: act('check') })] : []));
+}
+
 function drawBoard() {
   const { board, reviews } = state.project;
   const change = (c) => post('/api/board', { change: c });
@@ -193,7 +214,7 @@ function drawBoard() {
   const outcome = { approved: 'Approved', declined: 'Declined', changes: 'Changes asked', expired: 'Closed without an answer' };
   $('board').replaceChildren(
     el('div', {}, el('h2', { textContent: 'Project board' }), el('p', { className: 'none', textContent: board.goal || 'Every agent reads this before it starts.' })),
-    group('Doing now', 'doing', 'Nothing in progress.'),
+    duetBox, group('Doing now', 'doing', 'Nothing in progress.'),
     el('div', {}, group('Up next', 'next', 'Add the first thing you want done.'), adder('Add something to do', (text) => ({ add: [{ text, status: 'next' }] }))),
     group('Done', 'done', 'Finished work shows up here.'),
     el('div', {}, el('h3', { textContent: 'Decisions' }), board.decisions.length ? el('ul', {}, ...board.decisions.map((d) => el('li', {}, el('span', { textContent: '' }), el('span', { textContent: d.text }), remove(d)))) : null, adder('Add a decision', (text) => ({ decisions: [text] }))),
@@ -311,7 +332,7 @@ let lost;
 events.onmessage = (e) => {
   clearTimeout(lost);
   const d = JSON.parse(e.data);
-  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) boot(); } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) beep(d.kind === 'board' ? 990 : 520); } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
+  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) boot(); } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
 };
 events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Command Center again.'), 3000); };
 setInterval(() => state && render(), 60_000);

@@ -1,7 +1,7 @@
 // The shapes the dots can take. Network, city, ring, files and calendar are built from the app's records; the rest are for looks.
 import { MAX as N } from '/points.js';
 
-export const COLORS = { claude: '#e07b57', astra: '#8f80ff', practice: '#b9b4aa', user: '#ffffff' };
+export const COLORS = { claude: '#e07b57', astra: '#8f80ff', practice: '#b9b4aa', user: '#ffffff', duet: '#5fe3d0' };
 export const STATUS = { next: '#8f80ff', doing: '#e07b57', done: '#f3eee6' };
 export const GOLD = '#f5c451', CORAL = '#e07b57';
 export const TAU = Math.PI * 2;
@@ -16,7 +16,7 @@ export const FORMS = {
   attractor: ['Orbit', 'CHAOTIC REASONING', '#e8906a'], diamonds: ['Layers', 'STACKED LIGHT', '#ff9050'], tesseract: ['4D cube', 'TESSERACT', '#ffa04a'], wave: ['Wave', 'CONFIDENCE WAVE', '#ffffff'],
   gold: ['Garden', 'GOLDEN GARDEN', '#f5c451'], mobius: ['Twist', 'ONE-SIDED RING', '#4fd8c8'], arcs: ['Arcs', 'JUMP MAP', '#ff7a55'], ribbon: ['Ribbon', 'RISING RIBBON', '#ffab45'],
   fan: ['Fan', 'DOT FAN', '#ffbf6a'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], fleet: ['Fleet', 'STORM FLEET', '#a8cbbd'], knot: ['Knot', 'TREFOIL MANIFOLD', '#9a8cff'],
-  clusters: ['Files', 'FILE CLUSTERS', '#f4b65a'], calendar: ['Days', 'TOKEN CALENDAR', '#ff8f63'],
+  clusters: ['Files', 'FILE CLUSTERS', '#f4b65a'], calendar: ['Days', 'TOKEN CALENDAR', '#ff8f63'], duet: ['Duet', 'DUET LINK', '#5fe3d0'],
 };
 /** The current scene's color, shared by the picture and the panels. */
 export const theme = { accent: CORAL, light: '#d9d4cb' };

@@ -37,7 +37,7 @@ export function burst(g, cx, cy, r, turn, face = CORAL) {
 }
 
 // Scenes with small round side views, and scenes that fill the corner the starburst sits in
-const SCOPED = new Set(['brain', 'galaxy', 'helix', 'bubbles', 'cubes', 'tesseract', 'mobius', 'swarm', 'diamonds', 'knot', 'field', 'gold']), NO_BURST = new Set(['layers', 'ship', 'fleet', 'city', 'wires', 'curtain', 'wave', 'pillars', 'earth', 'flock']);
+const SCOPED = new Set(['brain', 'galaxy', 'helix', 'bubbles', 'cubes', 'tesseract', 'mobius', 'swarm', 'diamonds', 'knot', 'field', 'gold']), NO_BURST = new Set(['layers', 'ship', 'fleet', 'city', 'wires', 'curtain', 'wave', 'pillars', 'earth', 'flock', 'duet']);
 
 export function createStage(canvas, under) {
   const view = fit(canvas, () => { cache = null; if (form?.wide) rebuild(name, false); if (still.matches) draw(0); });
@@ -50,7 +50,7 @@ export function createStage(canvas, under) {
   const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, diamonds: X.diamonds, cubes: X.cubes, tesseract: X.tesseract, arcs: X.arcs, fan: X.fan, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, mobius: X.mobius, earth: X.earth, fleet: () => F.ship(true) };
   let step = 0, held = 0;
   const make = {
-    ...Object.fromEntries(Object.entries(scenes).map(([id, fn]) => [id, keep(id, fn)])), swarm: () => X.swarm(state), wires: () => X.wires(state, files), flock: () => (once[`flock${step}`] ??= X.flock(step)),
+    ...Object.fromEntries(Object.entries(scenes).map(([id, fn]) => [id, keep(id, fn)])), swarm: () => X.swarm(state), duet: () => X.duet(state.duet?.tasks ?? []), wires: () => X.wires(state, files), flock: () => (once[`flock${step}`] ??= X.flock(step)),
     brain: () => F.brain(state?.project.board.items ?? []), sphere: keep('sphere', F.sphere), spark: keep('spark', () => F.spark(RAYS)), ship: keep('ship', () => F.ship()), field: keep('field', F.field), attractor: keep('attractor', F.attractor), knot: keep('knot', F.knot),
     city: () => F.city(files, touched()), ring: () => F.ring(state, files), clusters: () => F.clusters(files, touched()), calendar: () => F.calendar(state?.usage.days ?? {}), layers: () => F.layers(state, files),
   };
@@ -241,7 +241,7 @@ export function createStage(canvas, under) {
     update(next, latest) {
       const first = !state; state = next;
       tags = latest;
-      const { project, usage, agents } = state, now = { brain: project.board.items, calendar: usage.days, clusters: [...touched()], city: [...touched()], swarm: agents.map((a) => [a.name, a.status]), wires: [project.board.items, agents.map((a) => a.name)], ring: [project.board, project.activity.length], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
+      const { project, usage, agents } = state, now = { brain: project.board.items, calendar: usage.days, clusters: [...touched()], city: [...touched()], swarm: agents.map((a) => [a.name, a.status]), duet: state.duet?.tasks.map((t) => [t.title, t.status]) ?? [], wires: [project.board.items, agents.map((a) => a.name)], ring: [project.board, project.activity.length], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
       if (first || (now && sig[name] !== key)) rebuild(name, false);
       sig[name] = key;
       if (still.matches) draw(0);
