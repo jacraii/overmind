@@ -2,6 +2,7 @@ import { createStage, FORMS, mix, theme, SAYS, burst, count, dayKey, still } fro
 import { createDiagrams } from '/diagrams.js';
 import { prepare, listen } from '/attach.js';
 import { createWindows } from '/windows.js';
+import { pieces, spoken } from '/links.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = createStage($('stage'), $('points')), diagrams = createDiagrams(), windows = createWindows();
@@ -52,8 +53,8 @@ function format(text) {
   });
   return out;
 }
-const inline = (s) => s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).flatMap((t) =>
-  t.length > 2 && t.startsWith('`') ? el('code', { textContent: t.slice(1, -1) }) : t.length > 4 && t.startsWith('**') ? el('strong', { textContent: t.slice(2, -2) }) : t.split(PINGS).map((w, i) => (i % 2 ? tint(el('b', { className: 'at', textContent: w }), idOf(w.slice(1))) : w)));
+const link = ({ href, site, cite, text }) => el('a', { href, title: href, className: cite ? 'cite' : '', target: '_blank', rel: 'noopener noreferrer', textContent: text, data: { site } });
+const inline = (s) => pieces(s).flatMap((p) => p.href ? link(p) : p.code ? el('code', { textContent: p.code }) : p.bold ? el('strong', {}, ...inline(p.bold)) : p.italic ? el('em', {}, ...inline(p.italic)) : p.text.split(PINGS).map((w, i) => (i % 2 ? tint(el('b', { className: 'at', textContent: w }), idOf(w.slice(1))) : w)));
 // Who a ping reaches, and the other names people type for them
 const PINGS = /(?<![\w@])(@(?:claude|astra|practice|chatgpt|codex|gpt|all|everyone)\b)/i;
 const idOf = (name) => ({ chatgpt: 'astra', codex: 'astra', gpt: 'astra', all: 'user', everyone: 'user' })[name.toLowerCase()] ?? name.toLowerCase();
@@ -76,6 +77,7 @@ function render() {
   when('reviews', pending, () => drawReviews(pending));
   when('board', [project.id, project.board, project.reviews.filter((r) => r.status !== 'pending')], drawBoard);
   when('duet', [{ ...state.duet, checkedAt: 0 }, project.name, agents.map((a) => a.connected)], drawDuet);
+  when('links', agents.map((a) => [a.connected, a.connectors]), drawLinks);
   when('usage', [usage, agents.map((a) => a.connected), Math.floor(Date.now() / 60000)], drawUsage);
   when('activity', project.activity, () => $('activity').replaceChildren(...(project.activity.length ? project.activity.slice(-5).map((a) => el('li', { textContent: `[${stamp(a.at)}] ${nameOf(a.agent)}: ${a.text}` })) : [el('li', { textContent: 'nothing has happened yet' })])));
   when('stage', [state], () => stage.update(state, tags(pending)));
@@ -96,8 +98,25 @@ function render() {
   $('stop').hidden = !project.turn;
   document.querySelectorAll('[data-go=desk]').forEach((b) => { b.textContent = pending.length ? `Board (${pending.length})` : 'Board'; });
   document.title = pending.length ? `(${pending.length}) Needs you` : 'Overmind';
-  const box = $('text');
-  box.placeholder = 'message, or @ to ping an AI';
+  drawDig();
+}
+// Research goes to Claude, so the button only shows in chats Claude can answer.
+let digging = false;
+const digger = () => state.agents.find((a) => a.canResearch && (room === 'everyone' || room === a.id));
+function drawDig() {
+  $('dig').hidden = !digger(); if (!digger()) digging = false;
+  $('dig').setAttribute('aria-pressed', digging);
+  $('text').placeholder = digging ? `what should ${digger().name} look into?` : 'message, or @ to ping an AI';
+}
+// The connectors on the user's Claude account, each with a switch.
+function drawLinks() {
+  const owner = state.agents.find((a) => a.connectors), c = owner?.connectors, says = { connected: '', 'needs-auth': 'Not signed in', failed: 'Not answering', pending: 'Still connecting', disabled: 'Off in Claude Code' };
+  $('open-links').hidden = !c; if (!c) return;
+  $('links-check').disabled = !!c.checking || !owner.connected;
+  const spot = [...$('links-list').children].indexOf(document.activeElement); // keeps the keyboard where it was
+  $('links-list').replaceChildren(...[c.error && el('p', { className: 'bad', textContent: c.error }), c.checking && el('p', { textContent: 'Asking Claude. This takes a few seconds and uses none of your plan.' })].filter(Boolean),
+    ...(c.list?.length ? c.list.map((x) => el('button', { className: 'switch', role: 'switch', 'aria-checked': x.on, onclick: () => post('/api/connectors/set', { name: x.name, on: !x.on }) }, el('span', {}, el('b', { textContent: x.name.replace(/^claude\.ai /, '') }), el('small', { textContent: says[x.status] || `${x.tools} ${x.tools === 1 ? 'tool' : 'tools'}` })))) : c.checking || c.error ? [] : [el('p', { textContent: owner.connected ? (c.at ? 'No connectors on this Claude account yet.' : '') : 'Sign in to Claude first. Then your connectors show up here.' })]));
+  $('links-list').children[spot]?.focus();
 }
 
 const stamp = (t) => { const d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':'); };
@@ -169,17 +188,20 @@ function drawMessages() {
       ...cards));
   }
   box.replaceChildren(...list.map((m) => {
+    const dug = m.from !== 'user' && m.research && `Read ${m.research.pages} ${m.research.pages === 1 ? 'page' : 'pages'} in ${m.research.searches} ${m.research.searches === 1 ? 'search' : 'searches'}`;
     const used = m.usage && `${count((m.usage.input || 0) + (m.usage.output || 0) + (m.usage.cacheRead || 0) + (m.usage.cacheWrite || 0))} tokens`;
-    const meta = [m.files?.length && `Changed ${m.files.join(', ')}`, used].filter(Boolean).join('. ');
-    return tint(el('article', { className: `msg ${m.from === 'user' ? 'user' : ''} ${m.kind ?? ''}` },
-      el('div', { className: 'who' }, m.from === 'user' ? 'You' : el('button', { type: 'button', textContent: nameOf(m.from), title: `Ping ${nameOf(m.from)}`, onclick: () => ping(m.from) }), el('time', { textContent: time(m.at) })),
+    const meta = [dug, m.files?.length && `Changed ${m.files.join(', ')}`, used].filter(Boolean).join('. ');
+    return tint(el('article', { className: `msg ${m.from === 'user' ? 'user' : ''} ${m.kind ?? ''} ${dug ? 'report' : ''}` },
+      el('div', { className: 'who' }, m.from === 'user' ? (m.research ? 'You, asking for research' : 'You') : el('button', { type: 'button', textContent: nameOf(m.from), title: `Ping ${nameOf(m.from)}`, onclick: () => ping(m.from) }), el('time', { textContent: time(m.at) })),
       el('div', { className: 'body' }, format(m.text)), ...pictures(m), meta && el('div', { className: 'meta', textContent: meta })), m.from);
   }));
   // Pinged someone who isn't signed in? The button is right there.
   const last = list.at(-1), missing = last.kind === 'notice' && agent(last.from);
   if (missing && !missing.connected && PAGES[missing.id]) box.append(signInCard(missing));
   if (going) showLive(writing);
-  box.scrollTop = box.scrollHeight;
+  // A report is long and starts with its answer, so begin at its top. Everything else shows the newest line.
+  if (!going && last.research && last.from !== 'user') box.scrollTop += box.lastElementChild.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  else box.scrollTop = box.scrollHeight;
 }
 
 // Pictures you sent, stills from your videos, and anything the agent made.
@@ -213,6 +235,7 @@ function showLive(d) {
 }
 
 function drawReviews(pending) {
+  const box = $('messages'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40; // a card makes the chat shorter, so stay on the newest message
   const notes = Object.fromEntries([...$('reviews').querySelectorAll('.review')].map((n) => [n.dataset.id, n.querySelector('textarea').value]));
   $('reviews').replaceChildren(...pending.map((r) => {
     const note = el('textarea', { rows: 2, value: notes[r.id] ?? '', placeholder: 'What should change?', 'aria-label': 'Note for the agent' });
@@ -232,6 +255,7 @@ function drawReviews(pending) {
         el('button', { className: 'changes', textContent: 'Ask for changes', onclick: decide('changes') })));
     return card;
   }));
+  if (atEnd) box.scrollTop = box.scrollHeight;
 }
 
 // Tasks Duet left on GitHub. Each one shows in full before you can start it.
@@ -342,7 +366,7 @@ function readAloud(project) {
   const fresh = Object.values(project.rooms).flat().filter((m) => m.at > aloud && m.from !== 'user' && !m.kind).sort((a, b) => a.at - b.at);
   for (const m of fresh) {
     aloud = Math.max(aloud, m.at);
-    const words = m.text.replace(/```[\s\S]*?(```|$)/g, ' There is code in the chat. ').replace(/https?:\/\/\S+/g, 'a link').replace(/[*_`#>|]/g, '');
+    const words = spoken(m.text.replace(/```[\s\S]*?(```|$)/g, ' There is code in the chat. ')).replace(/https?:\/\/\S+/g, 'a link').replace(/[*_`#>|]/g, '');
     say(`${nameOf(m.from)} says: ${words.length > 700 ? `${words.slice(0, 700)}. The rest is in the chat.` : words}`);
   }
 }
@@ -488,14 +512,18 @@ function ping(id) {
   box.value = `${before}${gap}@${id ? `${id} ` : ''}${box.value.slice(at)}`; box.focus(); box.selectionStart = box.selectionEnd = at + gap.length + 1 + (id ? id.length + 1 : 0); grow(); offer();
 }
 $('at').onclick = () => ping('');
+$('dig').onclick = () => { digging = !digging; drawDig(); box.focus(); };
+$('open-links').onclick = () => { $('links-win').showModal(); const a = state.agents.find((x) => x.connectors); if (a?.connected && !(Date.now() - a.connectors.at < 600_000)) post('/api/connectors/check'); };
+$('links-check').onclick = () => post('/api/connectors/check');
+$('links-win').querySelector('.close').onclick = () => $('links-win').close();
 box.onblur = () => { offered = []; drawOffer(); };
 $('composer').onsubmit = async (e) => {
   e.preventDefault();
-  const text = box.value, sentTo = room, media = trays.get(sentTo) ?? [];
+  const text = box.value, sentTo = room, media = trays.get(sentTo) ?? [], research = digging;
   if ((!text.trim() && !media.length) || $('send').disabled) return;
   if (loading) return toast('Still getting your files ready.');
   $('send').disabled = true;
-  if (await post('/api/message', { roomId: sentTo, text, media })) { drafts.delete(sentTo); trays.set(sentTo, (trays.get(sentTo) ?? []).filter((p) => !media.includes(p))); drawTray(); if (room === sentTo && box.value === text) { box.value = ''; grow(); } }
+  if (await post('/api/message', { roomId: sentTo, text, media, research })) { digging = false; drawDig(); drafts.delete(sentTo); trays.set(sentTo, (trays.get(sentTo) ?? []).filter((p) => !media.includes(p))); drawTray(); if (room === sentTo && box.value === text) { box.value = ''; grow(); } }
   $('send').disabled = false;
 };
 // Pictures and videos: the button, paste, or drop

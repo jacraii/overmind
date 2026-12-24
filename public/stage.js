@@ -81,7 +81,9 @@ export function createStage(canvas, under) {
     else if (options.spin) turn += dt * (0.22 + heat * 0.5);
 
     g.clearRect(0, 0, W, H);
-    const cx = W / 2 + Math.sin(clock * 71) * kick * W * 0.018, cy = H * (W < 480 ? 0.54 : 0.49) + Math.cos(clock * 83) * kick * W * 0.018, S = (1 + kick * 0.16) * Math.min(W * 0.4, H * 0.41) * (filming && H > W * 1.3 ? 1.3 : 1) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease) * (reel && filming ? zoom : filming ? 0.8 + 0.3 * smoother(shot / 16) : 1), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * (form.bob ?? 0.05)), lens = form.flat ? 0 : 0.2;
+    // A scene that reaches further out than the others says how far (span), so a narrow screen shrinks it instead of cutting off its sides.
+    const unit = Math.min(W * 0.4, H * 0.41), sized = (f) => (f.span && !filming ? Math.min(f.fit, (W * 0.49) / (f.span * unit)) : f.fit);
+    const cx = W / 2 + Math.sin(clock * 71) * kick * W * 0.018, cy = H * (W < 480 ? 0.54 : 0.49) + Math.cos(clock * 83) * kick * W * 0.018, S = (1 + kick * 0.16) * unit * (filming && H > W * 1.3 ? 1.3 : 1) * (form.wide ? 1 : sized(prev) + (sized(form) - sized(prev)) * ease) * (reel && filming ? zoom : filming ? 0.8 + 0.3 * smoother(shot / 16) : 1), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * (form.bob ?? 0.05)), lens = form.flat ? 0 : 0.2;
     const s = Math.sin(turn), c = Math.cos(turn), st = Math.sin(tilt), ct = Math.cos(tilt);
     const at = ([x, y, z]) => { const X = x * c - z * s, Z = x * s + z * c; const d = y * st + Z * ct, q = 1 / (1 - d * lens); return [cx + X * S * q, cy - (y * ct - Z * st) * S * q, d]; };
     const spot = (i) => at([form.p[i * 3], form.p[i * 3 + 1], form.p[i * 3 + 2]]);

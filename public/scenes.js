@@ -201,7 +201,7 @@ export function duet(tasks) {
   parts.push([5, (r) => { const x = (r() * 2 - 1) * 2.1, z = (r() * 2 - 1) * 0.9; return [x, -0.92 + Math.sin(x * 7 + z * 5) * 0.012, z, dim(mix(teal, coral, (x + 2.1) / 4.2), 0.08 + r() ** 4 * 0.7)]; }]);
   const at = { new: [0, 0.32, '#1f8f86', 'waiting'], working: [1.45, 0.5, '#c9425a', 'working'], finished: [0, -0.62, '#c98a35', 'check it'] }, boxed = [], num = (s) => tasks.filter((t) => t.status === s).length;
   for (const [status, [x, y, color, kind]] of Object.entries(at)) tasks.filter((t) => t.status === status).slice(-3).forEach((t, i) => boxed.push({ kind, name: t.title, color, at: [x, y - (status === 'new' ? i * 0.24 : i * -0.24), 0] }));
-  return compose(120000, { size: 1.3, alpha: 0.8, tilt: 0.02, flat: true, kind: 2, fit: 0.76, boxed, notes: [{ t: 'duet', at: [-1.5, 0.36, 0] }, { t: 'github', at: [0.1, 0.96, 0] }, { t: 'this computer', at: [1.86, -0.3, 0] }], facts: [['waiting', num('new')], ['working', num('working')], ['to check', num('finished')]] }, 64, parts);
+  return compose(120000, { size: 1.3, alpha: 0.8, tilt: 0.02, flat: true, kind: 2, fit: 0.76, span: 1.95, boxed, notes: [{ t: 'duet', at: [-1.5, 0.36, 0] }, { t: 'github', at: [0.1, 0.96, 0] }, { t: 'this computer', at: [1.86, -0.3, 0] }], facts: [['waiting', num('new')], ['working', num('working')], ['to check', num('finished')]] }, 64, parts);
 }
 
 /** The starburst and the name in dots, laid out like the opening's orange card. The recordings end on this. */

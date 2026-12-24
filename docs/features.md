@@ -2,6 +2,8 @@
 
 - **Group chat and solo chats.** Message everyone or one agent. Type `@` in any chat to pick who to ping, or tap a name above a message. `@claude`, `@astra` (or `@chatgpt`) and `@all` work.
 - **One-click sign-in.** Press **Sign in** and the maker's own page opens in your browser, where you can use Google.
+- **Research.** Press **Research** in Everyone or in Claude's chat, type a question and approve it once. Claude makes up to 10 web searches, opens up to 15 pages and writes a short report with numbered sources you can open. It works in a chat of its own that gets only your question, so a web page can't trick it into touching your files, connectors or other chats. Every agent sees the finished report, marked as facts to check. It is one Claude (Sonnet) instead of a team of them, to go easy on your plan. The two real reports so far used 28K and 157K tokens.
+- **Connectors.** Claude can use the connectors on your Claude account, such as Gmail or Google Drive. Just ask in a normal message. Each use shows you the request and waits for Approve. The **Connectors** window lists them with a switch for each. Claude reads every tool's name with each message, so switch off big ones you don't use: with 12 connectors, a new chat started at about 55,000 tokens with everything on and 27,000 with the four biggest off. You add them, or sign in to them, on [claude.ai](https://claude.ai/customize/connectors). Astra's connectors are switched off here.
 - **Pictures and videos.** Add, paste or drop them into the chat. Agents can't watch video, so a clip goes as 4 to 10 still pictures without sound. Pictures and videos an agent saves in the project show up in the chat.
 - **Talk.** Press Talk, speak English, press again, and the words land in the message box. [Whisper](https://huggingface.co/onnx-community/whisper-base.en) does this on your computer. The first use downloads it once (about 77 MB). **Speak** reads new replies out loud.
 - **Agent map and Usage.** Two windows that open from the sidebar. The map shows each agent's replies, files, board items and actions. Usage shows tokens per day, plan limits and an estimated API price, which isn't a bill.
@@ -18,6 +20,10 @@
 - **Show mode.** A full-screen version for recording. Turn on **Fast cuts** for a new scene every second.
 - **Record.** One button holds the 15-second story, the intro, the top 12 scenes and Show mode. The intro is a clean full-screen opening to record: black, the typed letter, then the dots build the ship. Space starts it, R plays it again, Esc leaves. Adding `#intro` to the address opens it straight away. Top 12 scenes plays the best 12 scenes by themselves, numbered, with up to 500,000 dots each. The 15-second story is cut like a launch film, with its own piano music and a few words over each scene, then a plain light page with the name. It also fits a vertical screen.
 - **Wins.** When something on the project board is finished, the dots blow apart and gather again.
+
+![Asking for research, approving it once, and the finished report with its sources](research.jpg)
+
+*A real report, played back for the picture.*
 
 ![The sailing ship in Show mode](ship.jpg)
 ![The whole screen, with sample chats and numbers](screenshot.jpg)

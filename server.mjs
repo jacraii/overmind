@@ -22,6 +22,7 @@ const FILES = {
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/attach.js': ['public/attach.js', 'text/javascript; charset=utf-8'],
+  '/links.js': ['public/links.js', 'text/javascript; charset=utf-8'],
   '/windows.js': ['public/windows.js', 'text/javascript; charset=utf-8'],
   '/painting.jpg': ['public/painting.jpg', 'image/jpeg'],
   '/glass.jpg': ['public/glass.jpg', 'image/jpeg'],
@@ -54,7 +55,7 @@ export function createServer(hub, { port }) {
   setInterval(() => { if (screens.size) push('system', { system: read() }); }, 2000).unref();
 
   const actions = {
-    '/api/message': (b) => { hub.send(b.projectId, b.roomId, b.text, { media: b.media }); },
+    '/api/message': (b) => { hub.send(b.projectId, b.roomId, b.text, { media: b.media, research: b.research === true }); },
     '/api/stop': (b) => hub.stop(b.projectId),
     '/api/review': (b) => hub.decide(b.projectId, b.reviewId, b.decision, b.note),
     '/api/board': (b) => hub.editBoard(b.projectId, b.change ?? {}),
@@ -62,6 +63,8 @@ export function createServer(hub, { port }) {
     '/api/agents/check': async () => { await Promise.all([...hub.agents.values()].map((a) => a.refresh())); hub.changed(); },
     '/api/agents/signin': (b) => hub.signIn(b.agentId, b.code),
     '/api/agents/signin/stop': (b) => hub.stopSignIn(b.agentId),
+    '/api/connectors/check': () => hub.checkConnectors(),
+    '/api/connectors/set': (b) => hub.setConnector(String(b.name), b.on === true),
     '/api/backup': async () => { if (!hub.backup) throw new UserError('Backups aren\'t running.'); await hub.backup.run(); if (hub.backup.error) throw new UserError(hub.backup.error); },
     '/api/project/add': (b) => {
       const folder = path.resolve(String(b.path ?? '').trim().replace(/^"|"$/g, ''));

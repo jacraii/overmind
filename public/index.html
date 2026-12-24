@@ -14,7 +14,7 @@
   <nav id="rooms" aria-label="Chats"></nav>
   <button class="plain" id="add-project">+ Add project</button>
   <section class="views">
-    <div class="nav"><button class="plain" id="open-map">Agent map</button><button class="plain" id="open-usage">Usage</button></div>
+    <div class="nav"><button class="plain" id="open-map">Agent map</button><button class="plain" id="open-usage">Usage</button><button class="plain" id="open-links">Connectors</button></div>
     <h2><b>mind</b>view</h2>
     <h3>Form</h3>
     <div id="forms" class="grid"></div>
@@ -65,7 +65,7 @@
     <div id="tray" aria-label="Attached" hidden></div>
     <div id="ping" role="listbox" aria-label="Who to ping" hidden></div>
     <div class="line"><label for="text" id="prompt"></label><textarea id="text" rows="1" aria-label="Message" aria-controls="ping" aria-autocomplete="list"></textarea></div>
-    <div class="line"><button type="button" id="at" class="quiet" title="Ping an AI" aria-label="Ping an AI">@</button><button type="button" id="attach" class="quiet" title="Or paste, or drop files here" aria-label="Add picture or video">Add</button><button type="button" id="mic" class="quiet" aria-pressed="false">Talk</button><span class="gap"></span>
+    <div class="line"><button type="button" id="at" class="quiet" title="Ping an AI" aria-label="Ping an AI">@</button><button type="button" id="attach" class="quiet" title="Or paste, or drop files here" aria-label="Add picture or video">Add</button><button type="button" id="mic" class="quiet" aria-pressed="false">Talk</button><button type="button" id="dig" class="quiet" aria-pressed="false" title="Claude searches the web and writes a report with sources">Research</button><span class="gap"></span>
       <button type="button" id="stop" class="quiet" hidden>Stop</button><button id="send">Send</button></div>
     <input type="file" id="files" accept="image/*,video/*" multiple hidden>
   </form>
@@ -94,6 +94,13 @@
   <p id="usage-note"></p><dl id="usage-stats"></dl><div id="usage-chart"></div>
   <div id="usage-limits"></div><div class="wide"><table id="usage-table"></table></div>
   <details><summary>Every day as a list</summary><table id="usage-days"></table></details>
+</div></dialog>
+<dialog id="links-win" class="win" aria-labelledby="links-title"><div class="inner">
+  <header><h2 id="links-title">Connectors</h2><button class="quiet close">Close</button></header>
+  <p>Claude can use these in a normal message, like "find the email about the game jam". Every use waits for your Approve.</p>
+  <div id="links-list" aria-live="polite"></div>
+  <p>Claude reads every tool's name with each message, so switching off the big ones you don't use saves your limit.</p>
+  <div class="row"><button class="quiet" id="links-check">Check again</button><a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Add or sign in on claude.ai</a></div>
 </div></dialog>
 <div id="cue" hidden><p id="cue-say">Start your recording, then press Space.</p><small>R plays it again. Esc leaves.</small></div>
 <div id="end" hidden><p id="end-line"></p><div id="end-name" hidden><canvas id="end-burst" aria-hidden="true"></canvas><span>Overmind</span></div></div>

@@ -13,6 +13,8 @@ Using two AIs usually means two apps and explaining everything twice. Here you e
 - **Ping anyone.** Type `@claude`, `@astra` (that's ChatGPT's Codex) or `@all` in any chat.
 - **You stay in charge.** File edits and risky commands wait for **Approve**, **Decline** or **Ask for changes**.
 - **One shared board.** Every agent gets the goal, to-do list, decisions and latest work before it starts.
+- **Research with sources.** Press Research, ask a question and approve it once. Claude reads the web and writes a short report.
+- **Your connectors.** Claude can use the Gmail, Google Drive and other connectors on your Claude account. Every use waits for your Approve.
 - **Sign in, no API keys.** Use the Claude and ChatGPT accounts you already have.
 - **Pictures, video and voice.** Drop in a screenshot or a clip, or press Talk.
 - **Mindview.** 24 scenes made of up to 170,000 moving dots, and a full-screen mode for recording.
@@ -40,11 +42,13 @@ Work here counts toward your normal Claude and ChatGPT plan limits, and `@all` u
 | Astra (Codex) | Works. Signed in with a real account and replied in chat, December 2026. Built with OpenAI's Codex app-server. |
 | Practice bot | Works. It is scripted, not AI, and changes no files. |
 
+Research and connectors have been run for real with Claude: two reports, and one read-only lookup with a connector. Astra's own connectors are switched off here.
+
 Approving file edits is covered by the automatic tests, but hasn't been confirmed with the real accounts yet.
 
 ## Privacy
 
-The app only accepts connections from the computer it runs on. Chats, boards and pictures you attach stay in the `data` folder, which is never uploaded to GitHub. Your voice never leaves the computer, only the words you choose to send. What you send to an agent, pictures included, goes to the company that makes it. If you turn on the Duet link, task updates and the agent's final reply are posted to your private tasks repo on GitHub.
+The app only accepts connections from the computer it runs on. Chats, boards and pictures you attach stay in the `data` folder, which is never uploaded to GitHub. Your voice never leaves the computer, only the words you choose to send. What you send to an agent, pictures included, goes to the company that makes it. Research searches the web with your question and nothing else from the app. A connector you approve gets the request you saw on the card, and Claude gets the answer. If you turn on the Duet link, task updates and the agent's final reply are posted to your private tasks repo on GitHub.
 
 ## For developers
 
