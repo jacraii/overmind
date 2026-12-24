@@ -1,18 +1,14 @@
 # Design references
 
-Looked at on TikTok in December 2026. Only covers and partial frames were seen, not full videos. These were used for ideas; nothing was copied.
+The current look follows four TikTok videos the owner picked, watched frame by frame in December 2026. Layouts, colours and effects were matched; all code, drawings and words here are original.
 
-| Creator | Idea used |
+| Video | What it set |
 | --- | --- |
-| [AI Agents Unlocked](https://www.tiktok.com/@ai.agents.unlocke/video/7716715139399027982) | One big live scene in the middle, information at the sides |
-| [Baljit Saini](https://www.tiktok.com/@ultrahealers/video/7645733190551883021) | Agents orbiting a glowing core |
-| [Karma LARP](https://www.tiktok.com/@bankarma/video/7722000044022369549) | A particle core that reacts, in pink and violet |
-| [Joe Builds Systems](https://www.tiktok.com/@joebuildssystems/video/7700300479254842637) | Chunky blocks of colour instead of thin boxes |
-| [Bryan Valdes](https://www.tiktok.com/@theaveragenoobfb/video/7637235485647080735) | Chat, agent status and approvals on one screen |
-| [Ryan Ayler](https://www.tiktok.com/@ryan_ayler/video/7632927533402459405) | A shared board beside the agents |
-| [#jarvisai covers](https://www.tiktok.com/tag/jarvisai) | Near-black screens, a cyan ring reactor with tick marks |
-| [OpenClaw JARVIS UI](https://github.com/jincocodev/openclaw-jarvis-ui) | Wireframe ball, corner brackets, system readouts |
+| [justa](https://www.tiktok.com/@jus.ta1/video/7716685517433212191) | Dots that change shape (sphere, brain, attractor, knot), coral tags with pointer lines, corner brackets and readouts, the log, the turning starburst, the old-monitor letter at start-up |
+| [wakemorrow, dashboards](https://www.tiktok.com/@wakemorrow/video/7703414766781484302) | Numbered panels, the thread network, file labels, the terminal-style message box |
+| [wakemorrow, title edit](https://www.tiktok.com/@wakemorrow/video/7704587152562179342) | The solid coral title card with serif lettering |
+| [mindcorpus](https://www.tiktok.com/@ttttuay/video/7708209726537895198) | The app layout: pure black, hairlines, slim sidebar, grid of view buttons, right-hand detail panel, file clusters, calendar |
 
-The colours come from the Neon District chat theme: cyan, yellow, hot red and violet on near-black.
+Many dashboards like these show made-up numbers. This one doesn't. The brain, sphere, orbit and knot are decoration, and their readouts describe the drawing itself. Everything else is the app's own records or this computer.
 
-Many of these dashboards show made-up numbers. This one doesn't.
+This is a personal project. It isn't made or endorsed by Anthropic.

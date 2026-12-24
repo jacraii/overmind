@@ -9,8 +9,8 @@ One screen for talking to your coding agents, watching them work and deciding wh
 - **Group chat and solo chats.** Message everyone, one agent, or use `@claude`.
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
 - **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you.
-- **Reactor.** The rings show the seconds, your Claude limits and every item on the board. It turns yellow when an agent needs you. The sweep and the spinning are decoration.
-- **Live diagrams.** Agent flow, the last 30 minutes, a map of your project's files, tokens per day, and your computer's processor and memory.
+- **Mindview.** 2,600 dots that turn into seven forms: brain, sphere, orbit, knot, network, files and calendar. Click the picture or a form button to change it. Labels, network, files and calendar show real records. The other shapes are decoration.
+- **Live diagrams.** Agents, the board, a map of your project's files, every review and how you answered, tokens per day, and your computer's processor and memory.
 - **Real numbers only.** If there is no reading, you see a question mark.
 - **Sound.** Off until you turn it on. Beeps for activity and a spoken "needs you", using a voice already on your computer.
 - **Show mode.** A full-screen version for recording.

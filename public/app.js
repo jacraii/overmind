@@ -1,4 +1,4 @@
-import { createStage, SAYS, still } from '/stage.js';
+import { createStage, FORMS, SAYS, burst, count, dayKey, still } from '/stage.js';
 import { createDiagrams } from '/diagrams.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +17,7 @@ function el(tag, props = {}, ...kids) {
   return node;
 }
 // Colors are set from script because the page blocks inline styles.
-const tint = (node, id) => { node.style.setProperty('--c', id === 'user' ? 'var(--yellow)' : `var(--${id}, var(--ice))`); return node; };
+const tint = (node, id) => { node.style.setProperty('--c', `var(--${id}, var(--text))`); return node; };
 
 async function post(url, body = {}) {
   try {
@@ -55,7 +55,6 @@ const inline = (s) => s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).map((t)
 const agent = (id) => state.agents.find((a) => a.id === id);
 const nameOf = (id) => (id === 'user' ? 'You' : agent(id)?.name ?? id);
 const time = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n.toLocaleString());
 
 // Redraw a section only when its data changed, so typing is never interrupted.
 const drawn = {};
@@ -70,29 +69,49 @@ function render() {
   when('reviews', pending, () => drawReviews(pending));
   when('board', [project.id, project.board, project.reviews.filter((r) => r.status !== 'pending')], drawBoard);
   when('usage', [usage, agents.map((a) => a.connected), Math.floor(Date.now() / 60000)], drawUsage);
-  when('activity', project.activity, () => $('activity').replaceChildren(...project.activity.slice(-6).map((a) => { const li = tint(el('li', {}, el('b', { textContent: nameOf(a.agent) }), ` ${a.text}`), a.agent); return li; })));
-  when('stage', [agents, project.board.items, usage.limits], () => stage.update({ agents, items: project.board.items, limits: { day: reading('fiveHour')?.percent, week: reading('week')?.percent } }));
+  when('activity', project.activity, () => $('activity').replaceChildren(...(project.activity.length ? project.activity.slice(-5).map((a) => el('li', { textContent: `[${stamp(a.at)}] ${nameOf(a.agent)}: ${a.text}` })) : [el('li', { textContent: 'nothing has happened yet' })])));
+  when('stage', [state], () => stage.update(state, tags(pending)));
   when('diagrams', state, () => diagrams.update(state));
   when('files', [project.id, project.path, !!project.turn], loadFiles);
   announce(pending);
 
   const waiting = agents.find((a) => a.status === 'waiting'), working = agents.find((a) => a.status === 'working');
-  document.querySelector('.stage').dataset.mood = waiting ? 'waiting' : 'calm';
-  $('headline').textContent = waiting ? `${waiting.name} needs you` : working ? `${working.name} is working` : 'All quiet';
-  const left = project.board.items.filter((i) => i.status !== 'done').length;
-  $('subline').textContent = waiting ? pending.at(-1)?.title ?? '' : working ? project.activity.at(-1)?.text ?? '' : left ? `${left} ${left === 1 ? 'thing' : 'things'} left on the board` : 'The board is clear';
+  document.body.dataset.mood = waiting ? 'waiting' : working ? 'working' : 'calm';
+  headline();
+  const a = agent(room);
+  $('room-name').textContent = document.body.dataset.view === 'desk' ? 'Project board' : room === 'everyone' ? 'Everyone' : a.name;
+  $('room-tags').replaceChildren(el('mark', { textContent: waiting ? `${waiting.name} needs you` : working ? `${working.name} is working` : 'All quiet' }), el('span', { textContent: project.name }), ...(room === 'everyone' ? [] : [el('span', { textContent: SAYS[a.status] })]));
+  $('prompt').textContent = `${room === 'everyone' ? 'everyone' : nameOf(room).toLowerCase()} #`;
   $('stop').hidden = !project.turn;
-  $('tab-count').textContent = pending.length || '';
+  document.querySelectorAll('[data-go=desk]').forEach((b) => { b.textContent = pending.length ? `Board (${pending.length})` : 'Board'; });
   document.title = pending.length ? `(${pending.length}) Needs you` : 'AI Command Center';
   const box = $('text');
-  box.placeholder = room === 'everyone' ? innerWidth < 600 ? 'Message everyone' : 'Message everyone, or type @claude' : `Message ${nameOf(room)}`;
+  box.placeholder = room === 'everyone' ? 'message, or @claude' : 'message';
 }
+
+const stamp = (t) => { const d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':'); };
+// Labels pinned to the brain: agents first, then the newest board items and files.
+function tags(pending) {
+  const { agents, project } = state, files = Object.values(project.rooms).flat().flatMap((m) => m.files ?? []);
+  return [...pending.slice(-1).map((r) => ({ text: `needs you: ${r.title}`, wait: true })), ...agents.map((a) => ({ text: `${a.name.toLowerCase()} · ${SAYS[a.status].toLowerCase()}`, dim: a.status === 'off', wait: a.status === 'waiting' })),
+    ...project.board.items.slice(-2).reverse().map((i) => ({ text: `board · ${i.text}` })), ...files.slice(-1).map((f) => ({ text: `file · ${f.split(/[\\/]/).at(-1)}` }))];
+}
+const keys = Object.keys(FORMS);
+function headline() {
+  const mood = document.body.dataset.mood, { rows, fps, clock } = stage.info();
+  $('tag').textContent = `VIEW-0${keys.indexOf(stage.form) + 1}`;
+  $('rec').textContent = { waiting: 'needs you', working: 'working', calm: 'live' }[mood];
+  $('headline').textContent = FORMS[stage.form][1];
+  $('subline').textContent = `${state.project.name.toLowerCase()} · ${fps} fps · t+${clock.toFixed(1)}s`;
+  $('readout').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+}
+function pickForm(id) { stage.go(id); document.querySelectorAll('#forms button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.form === id)); if (state) headline(); }
 
 function drawRooms() {
   const real = state.agents.filter((a) => a.connected && !a.practice).length;
   const entry = (id, name, note, status) => tint(el('button', { className: 'room', 'aria-current': room === id, data: { status }, onclick: () => { drafts.set(room, $('text').value); room = id; $('text').value = drafts.get(id) ?? ''; grow(); document.body.dataset.view = 'chat'; tabs(); render(); } },
     el('span', {}, el('strong', { textContent: name }), el('small', { textContent: note }))), id === 'everyone' ? 'user' : id);
-  $('rooms').replaceChildren(entry('everyone', 'Everyone', real ? `${real} connected` : 'Practice bot answers for now', 'idle'),
+  $('rooms').replaceChildren(entry('everyone', 'Everyone', real ? `${real} connected` : 'Practice only', 'idle'),
     ...state.agents.map((a) => entry(a.id, a.name, a.practice && a.status === 'idle' ? a.maker : SAYS[a.status], a.status)));
 }
 
@@ -175,22 +194,23 @@ function drawBoard() {
 }
 
 function todayTotals() {
-  const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const key = dayKey(new Date());
   return Object.values(state.usage.days[key] ?? {}).reduce((t, a) => ({ tokens: t.tokens + a.input + a.output + a.cacheRead + a.cacheWrite, turns: t.turns + a.turns }), { tokens: 0, turns: 0 });
 }
 // Once a window has reset, the old reading is wrong, so it stops being used.
 function reading(name) { const w = state.usage.limits.claude?.[name]; return w && (!w.resetsAt || new Date(w.resetsAt) > new Date()) ? w : null; }
 function drawUsage() {
-  for (const [id, name, label] of [['limit-day', 'fiveHour', 'Claude, 5 hours'], ['limit-week', 'week', 'Claude, week']]) {
-    const w = reading(name);
-    const resets = w?.resetsAt && new Date(w.resetsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-    $(id).replaceChildren(el('b', { textContent: w ? `${Math.round(w.percent)}%` : '?' }), el('small', { textContent: label }), el('small', { textContent: !w ? 'Shows after a reply' : resets ? `Resets ${resets}` : 'used' }));
+  for (const [id, name, label] of [['limit-day', 'fiveHour', 'Claude 5h'], ['limit-week', 'week', 'Claude week']]) {
+    const w = reading(name), bar = el('i');
+    bar.style.width = `${Math.min(100, w?.percent ?? 0)}%`;
+    $(id).title = w?.resetsAt ? `Resets ${new Date(w.resetsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Shows after Claude replies';
+    $(id).replaceChildren(el('span', { textContent: label }), el('u', {}, bar), el('b', { textContent: w ? `${Math.round(w.percent)}%` : '?' }));
   }
   const t = todayTotals();
-  $('today').replaceChildren(el('b', { textContent: count(t.tokens) }), el('small', { textContent: 'tokens today' }), el('small', { textContent: `${t.turns} ${t.turns === 1 ? 'reply' : 'replies'}` }));
+  $('today').textContent = `${count(t.tokens)} tokens, ${t.turns} ${t.turns === 1 ? 'reply' : 'replies'} today`;
 }
 
-async function loadFiles() { try { const res = await fetch('/api/map'); if (res.ok) diagrams.files(await res.json()); } catch { /* the lost-connection message covers this */ } }
+async function loadFiles() { try { const res = await fetch('/api/map'); if (res.ok) { const map = await res.json(); diagrams.files(map); stage.files(map.files); } } catch { /* the lost-connection message covers this */ } }
 
 // Sound is off until asked for. The voice is one already on this computer, so nothing is sent anywhere.
 let sound = false, audio, known = null;
@@ -212,28 +232,46 @@ function announce(pending) {
   if (sound && known) for (const p of pending) if (!known.includes(p.id)) { beep(660, 880, 1320); say(`${nameOf(p.agent)} needs you.`); }
   known = ids;
 }
+const flip = (id, on) => $(id).setAttribute('aria-checked', on);
 $('sound').onclick = () => {
-  sound = !sound; $('sound').setAttribute('aria-pressed', sound); $('sound').textContent = sound ? 'Sound on' : 'Sound off';
+  sound = !sound; flip('sound', sound);
   if (sound) { audio ??= new AudioContext(); audio.resume(); beep(440, 660, 880); say('Command center online.'); } else window.speechSynthesis?.cancel();
 };
+let cycle = false, cycled = 0;
+for (const id of ['labels', 'spin']) { flip(id, true); $(id).onclick = () => { stage.options[id] = !stage.options[id]; flip(id, stage.options[id]); stage.refresh(); }; }
+flip('sound', false); flip('cycle', false);
+$('cycle').onclick = () => { cycle = !cycle; cycled = 0; flip('cycle', cycle); };
+const nextForm = () => { cycled = 0; pickForm(keys[(keys.indexOf(stage.form) + 1) % keys.length]); };
+$('stage').onclick = nextForm;
+$('forms').append(...keys.map((id) => el('button', { textContent: FORMS[id][0], data: { form: id }, onclick: () => { cycled = 0; pickForm(id); } })));
+pickForm(stage.form);
+setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || document.body.classList.contains('show')) && (cycled += 0.25) >= 9) nextForm(); } }, 250);
 
-const tick = () => { $('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }); };
-tick(); setInterval(tick, 1000);
-
-// The start-up screen lists what really loaded.
+// The start-up letter. It names the agents that are really connected.
 function boot() {
   if (still.matches || sessionStorage.getItem('booted')) return;
   sessionStorage.setItem('booted', '1');
-  const { project, agents } = state, items = project.board.items.length;
-  const lines = [['Project', project.name, true], ['Board', `${items} ${items === 1 ? 'item' : 'items'}`, true], ...agents.map((a) => [a.name, a.connected ? 'Ready' : 'Not connected', a.connected]), ['Usage readings', reading('fiveHour') ? 'Live' : 'None yet', !!reading('fiveHour')], ['Command center', 'Online', true]];
-  const timers = [], end = () => { timers.forEach(clearTimeout); $('boot').hidden = true; removeEventListener('keydown', end); };
-  $('boot-lines').replaceChildren(); $('boot').hidden = false; $('boot').onclick = end; addEventListener('keydown', end);
-  lines.forEach(([name, status, ok], i) => timers.push(setTimeout(() => $('boot-lines').append(el('li', {}, el('span', { textContent: name }), el('b', { textContent: status, className: ok ? '' : 'off' }))), 120 + i * 190)));
-  timers.push(setTimeout(end, 700 + lines.length * 190));
+  const names = state.agents.filter((a) => a.connected).map((a) => a.name), letter = `Dear human,\n\nYou say it once.\nThe whole team remembers.\n\nReady when you are,\n${names.join(' and ')}`;
+  const big = $('boot-burst'), small = $('card-burst'), card = document.querySelector('.card'), start = performance.now();
+  let live = true;
+  const end = () => { live = false; $('boot').hidden = true; removeEventListener('keydown', end); };
+  $('boot').hidden = false; card.hidden = true; $('boot').onclick = end; addEventListener('keydown', end);
+  for (const c of [big, small]) { c.width = c === big ? 900 : 200; c.height = c.width; }
+  $('card-name').textContent = state.project.name;
+  burst(small.getContext('2d'), 100, 100, 88, 0, '#fff');
+  const step = 33, total = letter.length * step;
+  (function frame() {
+    if (!live) return;
+    const t = performance.now() - start, g = big.getContext('2d');
+    if (t > total + 1700) return end();
+    if (t > total + 750) card.hidden = false;
+    else { g.clearRect(0, 0, 900, 900); burst(g, 450, 450, 400, t / 1100); $('letter').textContent = letter.slice(0, Math.floor(t / step)); }
+    requestAnimationFrame(frame);
+  })();
 }
 
-function tabs() { document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.go === document.body.dataset.view)); }
-document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { document.body.dataset.view = b.dataset.go; tabs(); }));
+function tabs() { document.querySelectorAll('[data-go]').forEach((b) => b.setAttribute('aria-current', b.dataset.go === document.body.dataset.view)); }
+document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { document.body.dataset.view = b.dataset.go; tabs(); if (state) render(); }));
 tabs();
 
 const box = $('text');
@@ -254,8 +292,9 @@ $('add-project').onclick = () => $('project-dialog').showModal();
 $('project-cancel').onclick = () => $('project-dialog').close();
 $('project-form').onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target); if (await post('/api/project/add', { path: f.get('path'), name: f.get('name') })) { e.target.reset(); $('project-dialog').close(); } else $('project-dialog').close(); };
 
-const show = (on) => { document.body.classList.toggle('show', on); $('show').textContent = on ? 'Exit' : 'Show mode'; if (!on && document.fullscreenElement) document.exitFullscreen(); };
+const show = (on) => { document.body.classList.toggle('show', on); $('leave').hidden = !on; if (!on && document.fullscreenElement) document.exitFullscreen(); };
 $('show').onclick = () => { const on = !document.body.classList.contains('show'); show(on); if (on) document.documentElement.requestFullscreen?.().catch(() => {}); };
+$('leave').onclick = () => show(false);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) show(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('show')) show(false); });
 
@@ -264,7 +303,7 @@ let lost;
 events.onmessage = (e) => {
   clearTimeout(lost);
   const d = JSON.parse(e.data);
-  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) boot(); } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); diagrams.pulse(d); if (sound) beep(d.kind === 'board' ? 990 : 520); } else if (d.type === 'system') diagrams.system(d.system);
+  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) boot(); } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) beep(d.kind === 'board' ? 990 : 520); } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
 };
 events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Command Center again.'), 3000); };
 setInterval(() => state && render(), 60_000);

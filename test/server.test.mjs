@@ -23,7 +23,7 @@ test('only this computer\'s own screen can use the app', async (t) => {
   const json = { 'content-type': 'application/json' };
   const change = JSON.stringify({ projectId: project.id, change: { add: [{ text: 'x' }] } });
   assert.equal((await call('GET', '/')).code, 200);
-  assert.equal((await call('GET', '/saira.woff2')).code, 200);
+  for (const font of ['grotesk', 'mono', 'crt']) assert.equal((await call('GET', `/${font}.woff2`)).code, 200);
   fs.mkdirSync(path.join(dir, 'node_modules')); fs.writeFileSync(path.join(dir, 'node_modules/skip.js'), ''); fs.mkdirSync(path.join(dir, 'src')); fs.writeFileSync(path.join(dir, 'src/game.lua'), '');
   const map = JSON.parse((await call('GET', '/api/map')).body);
   assert.ok(map.files.includes('src/game.lua'));

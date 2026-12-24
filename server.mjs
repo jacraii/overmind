@@ -12,14 +12,16 @@ import { createPractice } from './lib/agents/practice.mjs';
 import { createCodex } from './lib/agents/codex.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const FONTS = path.join(ROOT, 'node_modules/@fontsource-variable/saira/files');
+const FONTS = path.join(ROOT, 'node_modules');
 const FILES = {
   '/': ['public/index.html', 'text/html; charset=utf-8'],
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/diagrams.js': ['public/diagrams.js', 'text/javascript; charset=utf-8'],
   '/stage.js': ['public/stage.js', 'text/javascript; charset=utf-8'],
-  '/saira.woff2': [path.join(FONTS, 'saira-latin-wdth-normal.woff2'), 'font/woff2'],
+  '/grotesk.woff2': [path.join(FONTS, '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2'), 'font/woff2'],
+  '/mono.woff2': [path.join(FONTS, '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'), 'font/woff2'],
+  '/crt.woff2': [path.join(FONTS, '@fontsource/vt323/files/vt323-latin-400-normal.woff2'), 'font/woff2'],
 };
 const HEADERS = {
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

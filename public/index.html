@@ -4,49 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Command Center</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23020609'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%2319e3ff' stroke-width='3' stroke-dasharray='14 4'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23fcee0a'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Cpath d='M16 4v24M5 10l22 12M5 22l22-12M10 5l12 22M22 5L10 27' stroke='%23e07b57' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body data-view="chat">
-<header class="top">
-  <strong class="brand">Command Center</strong>
+<aside class="side">
+  <div class="brand"><b>command</b>center</div>
   <select id="project" aria-label="Project"></select>
-  <button class="quiet" id="add-project">Add project</button>
-  <span class="space"></span>
-  <time id="clock"></time>
-  <button class="quiet" id="sound" aria-pressed="false">Sound off</button>
-  <button class="quiet" id="show">Show mode</button>
-</header>
-<section class="comms panel" aria-label="Chat">
   <nav id="rooms" aria-label="Chats"></nav>
+  <button class="plain" id="add-project">+ Add project</button>
+  <section class="views">
+    <h2><b>mind</b>view</h2>
+    <h3>Form</h3>
+    <div id="forms" class="grid"></div>
+    <div class="switches">
+      <button class="switch" id="labels" role="switch">Labels</button><button class="switch" id="spin" role="switch">Spin</button>
+      <button class="switch" id="cycle" role="switch">Cycle</button><button class="switch" id="sound" role="switch">Sound</button>
+    </div>
+  </section>
+  <canvas id="mini" aria-hidden="true"></canvas>
+  <div class="foot">
+    <div id="today"></div>
+    <div class="limit" id="limit-day"></div>
+    <div class="limit" id="limit-week"></div>
+    <button class="plain" id="show">Show mode</button>
+  </div>
+</aside>
+<main>
+  <section class="stage" aria-label="Live agent view">
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <i class="k tl"></i><i class="k tr"></i><i class="k bl"></i><i class="k br"></i>
+    <div class="title"><p><mark id="tag"></mark> <span id="rec"></span></p><h1 id="headline"></h1><p id="subline"></p></div>
+    <dl id="readout"></dl>
+    <ol id="activity" aria-label="Latest activity"></ol>
+    <div class="pulsebar"><canvas id="lanes" role="img" aria-label="Agent activity, minute by minute, for the last 30 minutes"></canvas><small>last 30 min</small></div>
+  </section>
+  <div class="strip">
+    <section><h2>01 Agents</h2><table id="agents"></table></section>
+    <section><h2>02 Board queue <span id="queue-count"></span></h2><ul id="queue"></ul></section>
+    <section><h2>03 Project files <span id="map-count"></span></h2><canvas id="map" role="img" aria-label="A map of the files in this project"></canvas></section>
+    <section><h2>04 Review matrix <span id="matrix-count"></span></h2><canvas id="matrix" role="img" aria-label="Every review so far, colored by how you answered"></canvas></section>
+    <section><h2>05 Tokens, 7 days</h2><canvas id="tokens" role="img" aria-label="Tokens used in this app each day"></canvas></section>
+    <section><h2>06 This computer</h2><p class="gauges"><b id="cpu">?</b> cpu <b id="ram">?</b> memory</p><canvas id="pc" role="img" aria-label="Processor and memory use over the last two minutes"></canvas></section>
+  </div>
+</main>
+<section class="talk">
+  <header><h2 id="room-name"></h2><p id="room-tags"></p>
+    <nav class="pick" aria-label="Right panel"><button data-go="chat">Chat</button><button data-go="desk">Board</button></nav></header>
+  <section id="reviews" aria-label="Reviews" aria-live="polite"></section>
   <div id="messages" role="log" aria-live="polite"></div>
   <form id="composer">
+    <label for="text" id="prompt"></label>
     <textarea id="text" rows="1" aria-label="Message"></textarea>
     <button type="button" id="stop" class="quiet" hidden>Stop</button>
     <button id="send">Send</button>
   </form>
+  <section class="board" aria-label="Project board" id="board"></section>
 </section>
-<main>
-  <section class="stage" aria-label="Live agent view">
-    <canvas id="stage" aria-hidden="true"></canvas>
-    <div class="corner tl"><h1 id="headline"></h1><p id="subline"></p></div>
-    <div class="corner tr" id="today"></div>
-    <div class="corner bl" id="limit-day"></div>
-    <div class="corner br" id="limit-week"></div>
-  </section>
-  <section class="panel flow"><h2>Agent flow</h2><canvas id="flow" role="img" aria-label="Messages go from you to an agent, then to your review, then to the board"></canvas></section>
-  <section class="panel lanes"><h2>Last 30 minutes</h2><canvas id="lanes" role="img" aria-label="When each agent was active"></canvas><ol id="activity" aria-label="Latest activity"></ol></section>
-  <section class="panel map"><h2>Project files <span id="map-count"></span></h2><canvas id="map" role="img" aria-label="A map of the files in this project"></canvas></section>
-  <section class="panel tokens"><h2>Tokens, 7 days</h2><canvas id="tokens" role="img" aria-label="Tokens used in this app each day"></canvas></section>
-  <section class="panel pc"><h2>This computer</h2><div class="gauges"><span>CPU <b id="cpu">?</b></span><span>Memory <b id="ram">?</b></span></div><canvas id="pc" role="img" aria-label="Processor and memory use over the last two minutes"></canvas></section>
-</main>
-<aside class="desk">
-  <section id="reviews" aria-label="Reviews" aria-live="polite"></section>
-  <section class="board panel" aria-label="Project board" id="board"></section>
-</aside>
 <nav class="tabs" aria-label="Screens">
   <button data-go="chat">Chat</button><button data-go="live">Live</button><button data-go="desk">Board <b id="tab-count"></b></button>
 </nav>
+<button id="leave" class="quiet" hidden>Exit show mode</button>
 <dialog id="project-dialog">
   <form id="project-form">
     <h2>Add a project folder</h2>
@@ -56,7 +74,7 @@
     <div class="row"><button type="button" class="quiet" id="project-cancel">Cancel</button><button>Add project</button></div>
   </form>
 </dialog>
-<div id="boot" hidden><ol id="boot-lines"></ol><p>Click to skip</p></div>
+<div id="boot" hidden><canvas id="boot-burst" aria-hidden="true"></canvas><div class="letter"><mark>COMMAND.SYS</mark><p id="letter"></p></div><div class="card" hidden><canvas id="card-burst" aria-hidden="true"></canvas><span id="card-name"></span></div></div>
 <div id="toast" role="alert" hidden></div>
 <script type="module" src="/app.js"></script>
 </body>
