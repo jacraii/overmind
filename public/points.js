@@ -1,11 +1,17 @@
 // Draws the dots on the graphics card, plus two kinds of surface: plain ones that hide what's behind them, and the ring of words.
-export const MAX = 110000;
+export const MAX = 170000;
 const VERT = `precision highp float;
 attribute vec3 a, b, ca, cb; attribute float i;
-uniform float ease, morph, S, d, size, na, nb, k, heat, t, alpha, level; uniform vec2 o, R; uniform vec4 rot;
+uniform float ease, morph, S, d, size, na, nb, k, heat, t, alpha, level; uniform vec2 o, R; uniform vec4 rot, boatA, boatB;
 varying vec4 col;
+// Rocks the ship and moves the waves. boat: first ship dot, first dot after it, first sea dot, sea level.
+vec3 sail(vec3 p, vec4 boat) {
+  if (boat.y < 1. || i < boat.z) return p;
+  if (i >= boat.x && i < boat.y) { float r = sin(t * .9) * .04, c = cos(r), s = sin(r), h = p.y - boat.w; return vec3(p.x * c - h * s, boat.w + p.x * s + h * c + sin(t * 1.3) * .016, p.z); }
+  return p + vec3(0., (sin(p.x * 3.1 + p.z * 2. - t * 1.2) * .028 + sin(p.x * 6.3 - p.z * 4. + t * 1.7) * .013) * smoothstep(-2.4, -.4, p.z), 0.);
+}
 void main() {
-  vec3 p = mix(a, b, ease) * (1. + sin(i * 12.9 + t * 9.) * heat);
+  vec3 p = mix(sail(a, boatA), sail(b, boatB), ease) * (1. + sin(i * 12.9 + t * 9.) * heat);
   float sw = sin(morph * 3.14159) * .2 * sin(i * 1.7), X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x, z = p.y * rot.w + Z * rot.z, q = 1. / (1. - z * k);
   vec2 at = vec2(o.x + (X + sw) * S * q, o.y - (p.y * rot.z - Z * rot.w + sw * cos(i)) * S * q);
   gl_Position = vec4(at.x / R.x * 2. - 1., 1. - at.y / R.y * 2., -z * .3, 1.);
@@ -73,9 +79,10 @@ export function createPoints(canvas) {
         gl.drawArrays(gl.TRIANGLES, 0, B.count);
         gl.disableVertexAttribArray(mesh.at('p')); gl.disableVertexAttribArray(mesh.at('uv'));
       } else gl.disable(gl.DEPTH_TEST);
-      gl.useProgram(dots.p); common(dots); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.useProgram(dots.p); common(dots); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, form.paint ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+      gl.uniform4fv(dots.u.boatA, prev.boat ?? [0, 0, 0, 0]); gl.uniform4fv(dots.u.boatB, form.boat ?? [0, 0, 0, 0]);
       const lerp = (key) => prev[key] + (form[key] - prev[key]) * v.ease;
-      for (const [name, value] of Object.entries({ ease: v.ease, morph: v.morph, d: v.d, size: lerp('size'), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 600, alpha: lerp('alpha'), level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
+      for (const [name, value] of Object.entries({ ease: v.ease, morph: v.morph, d: v.d, size: lerp('size') * (form.paint ? Math.max(0.8, v.S / 235) : 1), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 600, alpha: lerp('alpha'), level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
       feed(dots, 'a', A.p, 3); feed(dots, 'b', B.p, 3); feed(dots, 'ca', A.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'cb', B.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'i', order, 1);
       gl.drawArrays(gl.POINTS, 0, Math.max(prev.n, form.n));
       for (const n of ['a', 'b', 'ca', 'cb', 'i']) gl.disableVertexAttribArray(dots.at(n));

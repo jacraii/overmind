@@ -86,7 +86,7 @@ export function createStage(canvas, under) {
       if (name === 'knot') form.marks.forEach((m, i) => { const q = at(m); note(`crossing ${i + 1}/3`, q[0], q[1], i % 2 ? -1 : 1); });
       if (name === 'clusters') form.spots.slice(0, 40).filter((q, i) => q?.mine || i % 13 === 4).slice(0, 5).forEach((q, i) => { const b = at(q.at); note(q.name.split('/').at(-1), b[0], b[1], i % 2 ? -1 : 1); });
       if (name === 'city' && form.spots.length) { const tall = [...form.spots].sort((a, b) => b.mine - a.mine || b.h - a.h); [tall[0], tall[2], tall[4]].filter(Boolean).forEach((q, i) => card(`city / ${q.name.split('/').at(-1)}`, at(q.at), [1, -1, 1][i], [-40, -14, 12][i])); }
-      if (name === 'ship') form.spots.forEach((q) => card(q.name, at(q.at), q.dir, q.dy));
+      if (name === 'ship') form.spots.forEach((q) => card(q.name, at(F.rock(q.at, clock % 600, form.boat[3])), q.dir, q.dy));
       if (name === 'calendar' && form.today) { const q = at(form.today); note('today', q[0], q[1], -1); }
       if (name === 'brain' || name === 'sphere') callouts(W, H, spot, ease);
     }

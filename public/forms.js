@@ -8,7 +8,7 @@ export const TAU = Math.PI * 2;
 export const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const FORMS = {
   brain: ['Brain', 'SECOND BRAIN'], sphere: ['Sphere', 'SHAPE OF A THOUGHT'], spark: ['Spark', 'FIRST SPARK'],
-  city: ['City', 'PARTICLE CITY'], ship: ['Ship', 'GHOST SHIP'], field: ['Field', 'ORBITAL FIELD'],
+  city: ['City', 'PARTICLE CITY'], ship: ['Ship', 'STORM SAILING'], field: ['Field', 'ORBITAL FIELD'],
   layers: ['Network', 'SHARED CONTEXT'], ring: ['Words', 'WORD RING'], attractor: ['Orbit', 'CHAOTIC REASONING'],
   knot: ['Knot', 'TREFOIL MANIFOLD'], clusters: ['Files', 'FILE CLUSTERS'], calendar: ['Calendar', 'TOKEN CALENDAR'],
 };
@@ -107,38 +107,62 @@ export function city(files, touched) {
   return rest(f);
 }
 
-// A plain cargo ship: smooth grey hull, speckled blocks on deck, one mast and one square funnel.
+// A two-masted sailing ship on rough water, painted in dots: sky first, then far sea, ship and near sea, so nearer dots cover farther ones.
 export function ship() {
-  const f = blank(46000, { size: 1.3, alpha: 0.72, tilt: 0.42, home: 0.62, sway: 0.36, fit: 1.08, level: 0.7 }), r = seeded(12), L = 1.16, solid = [];
-  const SIDE = 0.33, DECK = 0.38, beam = (x) => 0.165 * Math.pow(Math.max(0, 1 - (x / L) ** 2), 0.62), hull = (x, t, side) => [x * (1 - 0.05 * t * t), -t * 0.125 * (1 - 0.85 * Math.abs(x / L) ** 6), side * beam(x) * Math.sqrt(1 - t ** 2.6)];
-  const quad = (shade, ...q) => { for (const k of [0, 1, 2, 0, 2, 3]) solid.push(...q[k], shade, 0); };
-  for (let i = 0; i < 64; i++) {
-    const x0 = -L * Math.cos((i / 64) * Math.PI), x1 = -L * Math.cos(((i + 1) / 64) * Math.PI);
-    for (const s of [-1, 1]) for (let j = 0; j < 6; j++) quad(SIDE, hull(x0, j / 6, s), hull(x1, j / 6, s), hull(x1, (j + 1) / 6, s), hull(x0, (j + 1) / 6, s));
-    quad(DECK, hull(x0, 0, -1), hull(x1, 0, -1), hull(x1, 0, 1), hull(x0, 0, 1));
+  const f = blank(N, { size: 2.6, alpha: 1, level: 1, tilt: 0.2, sway: 0.2, fit: 1.12, paint: true }), r = seeded(12), sky = 24000, far = 70000, near = 116000, sea = -0.52;
+  f.boat = [far, near, sky, sea];
+  const dim = (c, v) => c.map((n) => Math.max(0, Math.min(255, n * v))), ramp = (list, t) => { const n = Math.max(0, Math.min(0.999, t)) * (list.length - 1), a = Math.floor(n); return mix(list[a], list[a + 1], n - a); };
+  const edge = (x) => Math.min(1, Math.max(0, (2.25 - Math.abs(x)) / 0.9));
+  // Sky: warm clouds along the horizon, thinning out to black higher up
+  for (let i = 0; i < sky; i++) {
+    const x = (r() * 2 - 1) * 2.3, h = r() ** 3.4 * 1.5, puff = 0.24 + 0.1 * Math.sin(x * 3.1 + 1) + 0.07 * Math.sin(x * 7.3) + 0.04 * Math.sin(x * 17), cloud = h < puff;
+    f.set(i, x * 1.48, sea - 0.03 + h * 1.35, -2.3, dim(cloud ? ramp(['#6a5f6b', '#b98f78', '#f2cfa6', '#ffe9cc'], h / puff + (r() - 0.5) * 0.25) : ramp(['#8d8794', '#6f6c7c', '#3c3b48', '#15151b'], h / 1.2), edge(x) * (cloud ? 1 : 0.6)));
   }
-  // Blocks on deck, left to right: middle, half length, half width, height
-  const parts = [[-0.86, 0.14, 0.072, 0.125], [-0.62, 0.09, 0.09, 0.095], [-0.43, 0.08, 0.1, 0.07], [-0.13, 0.09, 0.115, 0.075], [0.03, 0.06, 0.115, 0.055], [0.17, 0.07, 0.115, 0.085], [0.33, 0.034, 0.034, 0.36], [0.56, 0.165, 0.1, 0.25], [0.86, 0.12, 0.07, 0.115]];
-  for (const [x, a, w, h] of parts) box(solid, x - a, x + a, 0, h, -w, w);
-  f.solid = new Float32Array(solid);
-  const sizes = parts.map(([, a, w, h]) => (a + w) * h + a * w), sum = sizes.reduce((p, q) => p + q);
-  for (let i = 0; i < f.n; i++) {
-    const part = r();
-    // A little grain. The hull itself is a plain grey surface.
-    if (part < 0.24) { const x = (r() * 2 - 1) * L; f.set(i, ...hull(x, r(), r() < 0.5 ? -1 : 1), grey(r() * 0.16)); }
-    else if (part < 0.32) { const x = (r() * 2 - 1) * L; f.set(i, x, 0, (r() * 2 - 1) * beam(x), grey(r() * 0.16)); }
-    else if (part < 0.37) f.set(i, -0.28 + (r() - 0.5) * 0.02, r() * 0.74, (r() - 0.5) * 0.02, grey(0.35 + r() * 0.25));
-    else {
-      let q = r() * sum, k = 0; while (k < sizes.length - 1 && (q -= sizes[k]) > 0) k++;
-      const [x, a, w, h] = parts[k], face = r() * (((a + w) * h) + a * w), u = r() * 2 - 1, v = r() * 2 - 1, s = r() < 0.5 ? -1 : 1, tone = grey(r() < 0.45 ? 0.12 + r() * 0.2 : 0.45 + r() * 0.45);
-      if (face < a * w) f.set(i, x + u * a, h, v * w, tone);
-      else if (face < a * w + a * h) f.set(i, x + u * a, r() * h, s * w, tone);
-      else f.set(i, x + s * a, r() * h, v * w, tone);
-    }
-  }
-  f.spots = [{ name: 'ship / a', at: [0.33, 0.36, 0], dir: 1, dy: -46 }, { name: 'inspect / b', at: [-0.72, -0.03, 0.09], dir: 1, dy: 6 }];
+  // Sea: steep little waves, dark in the troughs and pale on the crests
+  const swell = (x, z) => 0.055 * (1 - 2 * Math.abs(Math.sin(x * 1.7 + z * 1.3 + 0.6 * Math.sin(z * 2.1)))) + 0.035 * (1 - 2 * Math.abs(Math.sin(x * 3.3 - z * 2.7 + 1.4))) + 0.014 * Math.sin(x * 13 + z * 11) + 0.008 * Math.sin(x * 29 - z * 23);
+  const water = (i, z0, z1) => {
+    const z = z0 + (z1 - z0) * r(), x = (r() * 2 - 1) * 2.3 * (1 - z * 0.2), y = swell(x, z), light = 0.42 + y * 5 + (swell(x + 0.04, z + 0.02) - y) * 9 + (r() - 0.5) * 0.12, haze = Math.max(0, (-0.9 - z) / 1.4);
+    let c = ramp(['#0d1a20', '#1d3239', '#35525a', '#5d7c7c', '#93a898', '#e6e4cf'], light); const mist = rgb('#8d8a86'); c = c.map((v, k) => v + (mist[k] - v) * haze * 0.45);
+    f.set(i, x, sea + y * (0.5 + Math.min(0.9, (z + 2.3) * 0.36)), z, dim(c, edge(x / (1 - z * 0.2)) * Math.min(1, Math.max(0.12, (1.45 - z) / 0.75))));
+  };
+  for (let i = sky; i < far; i++) water(i, -2.3, 0.02);
+  for (let i = near; i < N; i++) water(i, 0.02, 1.4);
+  // The ship is laid out on a flat plan, then the sails are given a belly
+  const U = 172, at = ([x, y], z = 0) => [(x - 285) / U, sea + 0.085 + (322 - y) / U, z];
+  const parts = [], line = (n, a, b, w, color, z = 0) => parts.push([n, () => { const t = r(), p = at([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], z); return [p[0] + (r() - 0.5) * w, p[1] + (r() - 0.5) * w, z + (r() - 0.5) * w, dim(rgb(color), 0.7 + r() * 0.4)]; }]);
+  const cloth = (n, [a, b, c, d], belly, tones, z = 0, light = 0) => parts.push([n, () => {
+    const u = r(), v = r(), p = [0, 1].map((k) => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v), puff = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.08)), seam = Math.abs(((u * 5) % 1) - 0.5) > 0.46 ? -0.09 : 0;
+    const q = at([p[0] + puff * belly * 26, p[1] + puff * 3], z + puff * belly); return [...q, ramp(tones, 0.3 + light + 0.42 * u + 0.3 * puff - 0.34 * v * (1 - u) + seam + (r() - 0.5) * 0.1)];
+  }]);
+  const canvas = ['#3f4048', '#76736f', '#b5ab9b', '#e6dbc6', '#fff8e8'], wood = '#a07a55', rope = '#6f6860';
+  // Ropes, masts and flags
+  for (const [a, b] of [[[194, 128], [160, 316]], [[208, 176], [258, 132]], [[258, 130], [246, 308]], [[270, 180], [412, 286]], [[262, 150], [436, 278]], [[243, 240], [284, 220]]]) line(260, a, b, 0.004, rope, -0.02);
+  line(1500, [194, 126], [245, 312], 0.016, wood); line(1500, [258, 128], [309, 312], 0.016, wood);
+  cloth(700, [[196, 130], [229, 137], [226, 143], [199, 141]], 0.05, ['#8c8a88', '#f4f1ec'], 0, 0.3); cloth(420, [[260, 130], [272, 138], [271, 142], [264, 142]], 0.02, ['#24406b', '#5f8ac4'], 0, 0.2);
+  cloth(700, [[166, 206], [178, 212], [184, 236], [176, 236]], 0.02, ['#1f3f77', '#3f6fb5'], 0, 0.2); cloth(600, [[178, 212], [189, 210], [188, 232], [184, 236]], 0.02, ['#8f2f33', '#f2e6dc', '#c7484a'], 0, 0.1);
+  // Sails, back to front
+  cloth(1100, [[194, 164], [222, 166], [226, 175], [198, 177]], 0.05, canvas, 0, 0.12);
+  cloth(5200, [[194, 194], [243, 190], [246, 221], [184, 238]], 0.12, canvas);
+  cloth(8200, [[186, 238], [222, 226], [242, 300], [158, 316]], 0.14, canvas, 0, -0.06);
+  line(500, [182, 239], [246, 222], 0.014, wood, 0.05); line(400, [192, 193], [246, 189], 0.012, wood, 0.03); line(500, [156, 317], [244, 303], 0.014, wood, 0.05);
+  cloth(1100, [[256, 166], [286, 169], [289, 178], [262, 178]], 0.05, canvas, 0, 0.12);
+  cloth(8400, [[250, 230], [287, 221], [308, 306], [240, 313]], 0.15, canvas, 0.02);
+  cloth(6200, [[254, 191], [312, 183], [335, 215], [246, 229]], 0.15, canvas, 0.04, 0.05);
+  line(700, [244, 230], [342, 213], 0.014, wood, 0.08); line(450, [251, 191], [314, 182], 0.012, wood, 0.05); line(600, [286, 222], [309, 312], 0.016, wood, 0.12);
+  cloth(3800, [[290, 222], [294, 224], [346, 303], [312, 307]], 0.08, canvas, 0.03, -0.02);
+  cloth(5000, [[304, 222], [309, 223], [410, 288], [352, 304]], 0.1, canvas, 0.05, 0.08);
+  line(1000, [346, 309], [440, 276], 0.018, wood, 0.03); cloth(700, [[406, 262], [440, 272], [444, 280], [414, 270]], 0.05, ['#8c8a88', '#f4f1ec'], 0.03, 0.25);
+  // Hull last, with a pale stripe
+  parts.push([7000, () => { const t = r(), v = r(), side = 0.09 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12)), x = 156 + t * 200 + (t < 0.15 ? v * 20 * (1 - t / 0.15) : 0) - (t > 0.9 ? v * 14 * ((t - 0.9) / 0.1) : 0), y = 317 - t * 9 + v * 19; return [...at([x, y], side), v > 0.2 && v < 0.29 ? mix('#a89c86', '#e6dcc6', r()) : v < 0.07 ? rgb(wood) : dim(rgb('#23252c'), 0.7 + r() * 0.7)]; }]);
+  // Dots go in the order the parts were added, so later parts cover earlier ones
+  const sum = parts.reduce((t, [n]) => t + n, 0); let k = far, seen = 0;
+  for (const [n, make] of parts) { seen += n; const end = far + Math.round((seen / sum) * (near - far)); for (; k < end; k++) { const [x, y, z, c] = make(); f.set(k, x, y, z, c); } }
+  f.spots = [{ name: 'ship / a', at: at([258, 130]), dir: 1, dy: -8 }, { name: 'bow / b', at: at([440, 277], 0.03), dir: 1, dy: -46 }];
   return rest(f);
 }
+
+/** How the ship rocks. The graphics card does the same sum for the dots. */
+export const rock = ([x, y, z], t, sea) => { const a = Math.sin(t * 0.9) * 0.04, c = Math.cos(a), s = Math.sin(a), h = y - sea; return [x * c - h * s, sea + x * s + h * c + Math.sin(t * 1.3) * 0.016, z]; };
 
 export function field() {
   const f = blank(60000, { size: 1.15, alpha: 0.72, tilt: 0.34, fit: 0.98 }), r = seeded(8), lines = 260;

@@ -9,9 +9,10 @@ One screen for talking to your coding agents, watching them work and deciding wh
 - **Group chat and solo chats.** Message everyone, one agent, or use `@claude`.
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
 - **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you.
-- **Mindview.** Up to 110,000 dots that turn into twelve forms: brain, sphere, spark, city, ship, field, network, words, orbit, knot, files and calendar. Click the picture or a form button to change it. The city has one tall tower per project file (the first 150). Labels, network, words, files and calendar show real records. The other shapes, and the city's low blocks, are decoration.
+- **Mindview.** Up to 170,000 dots that turn into twelve forms: brain, sphere, spark, city, ship, field, network, words, orbit, knot, files and calendar. Click the picture or a form button to change it. The city has one tall tower per project file (the first 150). Labels, network, words, files and calendar show real records. The other shapes, and the city's low blocks, are decoration.
 - **Live diagrams.** Agents, the board, a map of your project's files, every review and how you answered, tokens per day, your computer's processor and memory, how long replies took, and the messages you sent.
 
+![The sailing ship in Show mode](docs/ship.jpg)
 ![The particle city in Show mode](docs/city.jpg)
 
 - **Real numbers only.** If there is no reading, you see a question mark.
