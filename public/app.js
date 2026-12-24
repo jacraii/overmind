@@ -352,21 +352,24 @@ const REELS = {
   intro: { black: 2000, letter: {}, list: ['ship'] },
   /** The best scenes, best first. */
   top12: { black: 2000, letter: {}, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'layers', 'hole', 'helix', 'swarm', 'field', 'warp', 'wires', 'brain'], hold: (id) => (id === 'ship' ? 12000 : 6000), counted: true, finale: true },
-  /** Exactly 20 seconds, cut like an edit: the letter, the ship, then a new scene on every beat until it all blows up. It has its own music. */
-  story: { black: 300, letter: { step: 25, read: 1150, card: 950 }, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'layers', 'attractor', 'brain', 'wave', 'swarm', 'field', 'ring', 'helix', 'wires', 'tesseract', 'mobius', 'knot', 'warp', 'hole'], hold: (id) => ({ ship: 3400, hole: 1850 })[id] ?? 420, pace: { ship: 1.9, other: 0.13, hole: 0.3, snap: true }, finale: true, music: '/story.m4a' },
+  /** Exactly 20 seconds, cut like a launch film: the letter, the ship, then the best scenes with a question told a word or two at a time, then the name. It has its own music. */
+  story: { black: 300, letter: { step: 25, read: 1500, card: 1900 }, list: ['ship', 'ribbon', 'wheel', 'galaxy', 'brain', 'field', 'helix', 'swarm', 'warp', 'hole'],
+    says: { ship: [[700, 'Can we'], [1300, 'cross'], [1800, 'the unknown?']], ribbon: [[0, 'Can']], wheel: [[0, 'code']], galaxy: [[0, 'reach'], [420, 'the stars?']], brain: [[0, 'Can it'], [420, 'think?']], field: [[0, 'Can']], helix: [[0, 'the incurable'], [420, 'be'], [840, 'cured?']], swarm: [[0, 'Can many'], [420, 'be one?']], warp: [[0, 'How'], [420, 'powerful?']], hole: [[150, 'Let\u2019s find out.']] }, hold: (id) => ({ ship: 3000, hole: 1700, ribbon: 420, wheel: 420, field: 420, helix: 1260 })[id] ?? 840, pace: { ship: 1.9, other: 0.13, hole: 0.3, snap: true, clean: true }, finale: true, music: '/story.m4a' },
 };
 let film = 0, reel = -1, kind = 'intro', due = 0, music = null;
 function quiet() { music?.pause(); music = null; }
 function cue(which = 'intro') {
   kind = which; reel = -1; $('cue').classList.add('wait'); $('cue').classList.remove('go', 'end'); $('cue-say').textContent = 'Getting it ready';
-  quiet(); if (REELS[which].music) { music = new Audio(REELS[which].music); music.preload = 'auto'; }
-  film += 1; stage.film(false); document.body.classList.remove('finale'); document.body.classList.add('film'); document.body.dataset.view = 'live'; $('boot').hidden = true; $('cue').hidden = false; show(true); pickForm('brain');
+  $('says').textContent = ''; quiet(); if (REELS[which].music) { music = new Audio(REELS[which].music); music.preload = 'auto'; }
+  film += 1; stage.film(false); document.body.classList.remove('finale', 'clean'); document.body.classList.add('film'); document.body.dataset.view = 'live'; $('boot').hidden = true; $('cue').hidden = false; show(true); pickForm('brain');
   const take = film; stage.prepare(REELS[kind].list, () => film === take).then((ready) => { if (!ready) return; $('cue').classList.remove('wait'); $('cue-say').textContent = 'Start your recording, then press Space.'; });
 }
 // Scenes change on a fixed schedule, so the length always comes out the same
 function play(n) {
-  const take = film, { list, hold, pace, finale } = REELS[kind];
-  if (n === list.length && finale) { document.body.classList.add('finale'); stage.win('+1 SHIPPED', true); return; }
+  const take = film, { list, hold, pace, finale, says } = REELS[kind];
+  $('says').textContent = ''; $('says').classList.toggle('low', ['ship', 'hole'].includes(list[n])); document.body.classList.toggle('clean', Boolean(says));
+  for (const [at, words] of says?.[list[n]] ?? []) { const put = () => { if (film === take && reel === n) $('says').textContent = words; }; if (at) setTimeout(put, at); else $('says').textContent = words; }
+  if (n === list.length && finale) { document.body.classList.add('finale'); stage.win(true); return; }
   if (n === list.length) { $('cue').hidden = false; $('cue').classList.add('end'); $('cue-say').textContent = 'overmind'; reel = -1; return; }
   reel = n; stage.film(true, pace); pickForm(list[n]); $('cue').hidden = true;
   if (hold) { due += hold(list[n]); setTimeout(() => film === take && play(n + 1), due - performance.now()); }
@@ -375,9 +378,9 @@ function roll() {
   if (innerHeight < screen.height) document.documentElement.requestFullscreen?.().catch(() => {}); $('cue').classList.add('go'); music?.play().catch(() => {}); const take = film, { black, letter } = REELS[kind];
   setTimeout(() => { if (film !== take) return; boot(() => { if (film !== take) return; due = performance.now(); play(0); }, letter); $('cue').hidden = true; }, black);
 }
-function cut() { quiet(); film = 0; reel = -1; stage.film(false); document.body.classList.remove('film', 'finale'); if (!FORMS[stage.form]) pickForm('brain'); $('cue').hidden = $('boot').hidden = true; }
+function cut() { quiet(); $('says').textContent = ''; film = 0; reel = -1; stage.film(false); document.body.classList.remove('film', 'finale', 'clean'); if (!FORMS[stage.form]) pickForm('brain'); $('cue').hidden = $('boot').hidden = true; }
 const waiting = () => !$('cue').hidden && !['go', 'wait', 'end'].some((c) => $('cue').classList.contains(c));
-$('intro').onclick = () => cue(); $('top12').onclick = () => cue('top12'); $('story').onclick = () => cue('story'); $('win').onclick = () => stage.win('+1 SHIPPED'); $('cue').onclick = () => waiting() && roll();
+$('intro').onclick = () => cue(); $('top12').onclick = () => cue('top12'); $('story').onclick = () => cue('story'); $('cue').onclick = () => waiting() && roll();
 addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && waiting()) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(kind); });
 
 // How much of the current project's board is finished. When it goes up, the dots celebrate.
@@ -488,7 +491,7 @@ let lost;
 events.onmessage = (e) => {
   clearTimeout(lost);
   const d = JSON.parse(e.data);
-  if (d.type === 'state') { const first = !state, before = shipped(); state = d.state; render(); if (!first && !film && state.project.id === before.id && shipped().n > before.n) stage.win(`+${shipped().n - before.n} SHIPPED`); if (first) { if (Object.hasOwn(REELS, location.hash.slice(1))) cue(location.hash.slice(1)); else boot(); } } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
+  if (d.type === 'state') { const first = !state, before = shipped(); state = d.state; render(); if (!first && !film && state.project.id === before.id && shipped().n > before.n) stage.win(); if (first) { if (Object.hasOwn(REELS, location.hash.slice(1))) cue(location.hash.slice(1)); else boot(); } } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
 };
 events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Overmind again.'), 3000); };
 setInterval(() => state && render(), 60_000);

@@ -8,7 +8,7 @@ export { COLORS, CORAL, FORMS, GOLD, STATUS, dayKey, mix, theme } from '/forms.j
 export const SAYS = { off: 'Not connected', idle: 'Ready', queued: 'Up next', busy: 'In another project', working: 'Working', waiting: 'Waiting for you' };
 export const still = matchMedia('(prefers-reduced-motion: reduce)');
 export const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n.toLocaleString('en-US'));
-const BLAST = 2.3, TITLE = getComputedStyle(document.documentElement).getPropertyValue('--title') || 'sans-serif';
+const BLAST = 2.3;
 const MONO = '"JetBrains Mono", Consolas, monospace';
 
 /** Fits a canvas to its box and keeps it sharp. */
@@ -70,7 +70,7 @@ export function createStage(canvas, under) {
     if (!W || !H || !state) return;
     clock += dt; if (filming) { shot += dt; if (snappy()) zoom = 0.96 + 0.26 * Math.exp(-shot * 13) + shot * 0.1; else zoom += ((reel ? push() : 1) - zoom) * Math.min(1, dt * 2); } morph = still.matches ? 1 : Math.min(1, morph + dt / (blast ? BLAST : options.quick ? 0.35 : filming ? (form.scene ? pace.ship ?? 5 : pace[name] ?? pace.other ?? 1.5) : 1.5));
     if (blast) { blast.t += dt; if (blast.t > BLAST) blast = null; }
-    const since = blast ? blast.t - BLAST * 0.14 : -1, kick = since >= 0 ? Math.exp(-since * 5) : 0;
+    const since = blast && !blast.last ? blast.t - BLAST * 0.14 : -1, kick = since >= 0 ? Math.exp(-since * 5) : 0;
     // Fish, then a swarm, then birds
     if (form.hold && !still.matches && (held += dt) > form.hold) { step = (step + 1) % 3; rebuild(name, true); }
     canvas.parentElement.classList.toggle('sea', !!form.scene);
@@ -82,13 +82,12 @@ export function createStage(canvas, under) {
 
     g.clearRect(0, 0, W, H);
     const cx = W / 2 + Math.sin(clock * 71) * kick * W * 0.018, cy = H * (W < 480 ? 0.54 : 0.49) + Math.cos(clock * 83) * kick * W * 0.018, S = (1 + kick * 0.16) * Math.min(W * 0.4, H * 0.41) * (filming && H > W * 1.3 ? 1.3 : 1) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease) * (reel && filming ? zoom : filming ? 0.8 + 0.3 * smoother(shot / 16) : 1), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * (form.bob ?? 0.05)), lens = form.flat ? 0 : 0.2;
-    if (name === 'logo') form.alpha = 0.95 * Math.min(1, Math.max(0.2, (S / 470 / view.d) ** 2)); // the same glow on a small or a big screen
     const s = Math.sin(turn), c = Math.cos(turn), st = Math.sin(tilt), ct = Math.cos(tilt);
     const at = ([x, y, z]) => { const X = x * c - z * s, Z = x * s + z * c; const d = y * st + Z * ct, q = 1 / (1 - d * lens); return [cx + X * S * q, cy - (y * ct - Z * st) * S * q, d]; };
     const spot = (i) => at([form.p[i * 3], form.p[i * 3 + 1], form.p[i * 3 + 2]]);
     if (dots?.lost) dots = null;
     under.hidden = !dots;
-    if (dots) dots.draw({ dots: options.dots, W, H, d: view.d, cx, cy, S, c, s, ct, st, k: lens, ease, morph, heat, clock, blast: !!blast }, prev, form); else plain(at, ease);
+    if (dots) dots.draw({ dots: options.dots, W, H, d: view.d, cx, cy, S, c, s, ct, st, k: lens, ease, morph, heat, clock, blast: blast ? (blast.last ? 2 : 1) : 0 }, prev, form); else plain(at, ease);
 
     if (form.lines) for (const line of form.lines) {
       g.strokeStyle = line.color; g.globalAlpha = line.alpha * ease * ease; g.lineWidth = 0.9; g.beginPath();
@@ -102,10 +101,10 @@ export function createStage(canvas, under) {
     }
 
     if (name === 'attractor') comet(at, ease, dt);
-    if (SCOPED.has(name) && W > 620 && H > 420) scopes(W, H, ease); else margin = 0;
+    if (!(filming && pace.clean) && SCOPED.has(name) && W > 620 && H > 420) scopes(W, H, ease); else margin = 0;
     if (form.boxed) for (const b of form.boxed) node(b, at(b.at), ease);
 
-    if (name !== 'logo') ruler(W, H);
+    const clean = filming && pace.clean; if (name !== 'logo' && !clean) ruler(W, H);
     if (options.labels && !filming && ease > 0.6) {
       form.notes?.forEach((q, i) => { const b = at(q.at); note(q.t, b[0], b[1], i % 2 ? -1 : 1); });
       if (name === 'knot') form.marks.forEach((m, i) => { const q = at(m); note(`crossing ${i + 1}/3`, q[0], q[1], i % 2 ? -1 : 1); });
@@ -115,31 +114,22 @@ export function createStage(canvas, under) {
       if (name === 'calendar' && form.today) { const q = at(form.today); note('today', q[0], q[1], -1); }
       if (name === 'brain' || name === 'sphere') callouts(W, H, spot, ease);
     }
-    if (H > 330 && W > 420 && !NO_BURST.has(name)) burst(g, 62, H - 164, Math.min(46, H * 0.085), clock * 0.9);
+    if (!clean && H > 330 && W > 420 && !NO_BURST.has(name)) burst(g, 62, H - 164, Math.min(46, H * 0.085), clock * 0.9);
 
     sparks = sparks.filter((k) => (k.t += dt * 1.1) < 1);
     for (const k of sparks) if (k.t > 0) { const t = k.t, [sx, sy] = spot(k.i), e = 1 - (1 - t) ** 2; g.globalAlpha = 1 - t; g.fillStyle = k.color; const d = 3.4; g.fillRect(cx + (sx - cx) * (0.2 + e * 1.15) - d / 2, cy + (sy - cy) * (0.2 + e * 1.15) - d / 2, d, d); }
-    if (snappy() && shot < 0.2) { g.globalAlpha = 0.4 * Math.exp(-shot * 22); g.fillStyle = theme.light; g.fillRect(0, 0, W, H); }
+    if (snappy() && !clean && shot < 0.2) { g.globalAlpha = 0.4 * Math.exp(-shot * 22); g.fillStyle = theme.light; g.fillRect(0, 0, W, H); }
     if (blast) boom(W, H, cx, cy, since);
     g.globalAlpha = 1;
   }
 
-  // The flash, the shock rings and the words that slam in one letter at a time
+  // The flash and the shock rings
   function boom(W, H, cx, cy, t) {
     if (t < 0) return;
     const R = Math.hypot(W, H) / 2, flash = Math.min(1, 1.5 * Math.exp(-t * 9));
     if (flash > 0.01) { const f = g.createRadialGradient(cx, cy, 0, cx, cy, R); f.addColorStop(0, '#fff'); f.addColorStop(0.35, 'rgba(255,214,170,.85)'); f.addColorStop(1, 'rgba(255,110,60,.25)'); g.globalAlpha = flash; g.fillStyle = f; g.fillRect(0, 0, W, H); }
     [[0, 1.5, '#fff', 5], [0.07, 1.05, '#ff9a5c', 2.5], [0.16, 0.8, '#ff4f8b', 1.5]].forEach(([wait, speed, color, wide]) => { const u = t - wait; if (u < 0) return; const r = R * 1.15 * (1 - Math.exp(-u * 2.6 * speed)), a = Math.exp(-u * 3.4); if (a < 0.02) return; g.globalAlpha = a; g.strokeStyle = color; g.lineWidth = wide * (0.4 + a) * Math.max(1, W / 900); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); for (let i = 0; i < 48; i++) { const q = (i / 48) * TAU + u, l = i % 4 ? 6 : 16; g.beginPath(); g.moveTo(cx + Math.cos(q) * (r + 8), cy + Math.sin(q) * (r + 8)); g.lineTo(cx + Math.cos(q) * (r + 8 + l), cy + Math.sin(q) * (r + 8 + l)); g.stroke(); } });
-    const text = blast.text, size = Math.min(W * 0.145, H * 0.2), away = Math.max(0, (t - blast.stay) / 0.22); if (away >= 1) return;
-    g.save(); g.font = `800 ${size}px ${TITLE}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const widths = [...text].map((q) => g.measureText(q).width), fitted = Math.min(1, (W * 0.9) / widths.reduce((a, b) => a + b, 0)); let x = cx - (widths.reduce((a, b) => a + b, 0) * fitted) / 2;
-    [...text].forEach((q, i) => {
-      const u = Math.min(1, Math.max(0, (t - 0.03 - i * 0.028) / 0.13)), big = fitted * (1 + (1 - u) ** 2 * 3.2 + away * 0.5), mid = x + (widths[i] * fitted) / 2, split = (1 - u) * 14 + kick(t) * 7; x += widths[i] * fitted; if (u <= 0) return;
-      for (const [dx, color, a] of [[-split, '#ff3d7f', 0.75], [split, '#35d6ff', 0.75], [0, '#fff', 1]]) { g.setTransform(view.d * big, 0, 0, view.d * big, (cx + (mid - cx) * (1 + away * 0.25) + dx) * view.d, cy * view.d); g.globalAlpha = a * u * (1 - away); if (!dx && color === '#fff') { g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 18 * view.d; } g.fillStyle = color; g.fillText(q, 0, 0); g.shadowBlur = 0; }
-    });
-    g.restore();
   }
-  const kick = (t) => Math.exp(-t * 6);
 
   function label(text, x, y, color, align = 'left', size = 10.5) { g.font = `500 ${size}px ${MONO}`; g.textAlign = align; g.fillStyle = color; g.fillText(text, x, y); }
   const trim = (text, width) => { g.font = `500 11px ${MONO}`; let t = String(text).replace(/\s+/g, ' '); if (g.measureText(t).width <= width) return t; while (t && g.measureText(`${t}…`).width > width) t = t.slice(0, -1); return `${t}…`; };
@@ -268,8 +258,8 @@ export function createStage(canvas, under) {
     get form() { return name; },
     go: (next) => { if (next === name) return; blast = null; rebuild(next, true); },
     film(on, speed = {}) { pace = speed; if (on && !filming) zoom = 0.8; filming = on; shot = 0; if (!on) reel = null; },
-    /** The dots blow apart, some words slam in, and the dots gather again: into the same scene, or into the name at the end of a recording. */
-    win(text, last = false) { if (!state || still.matches) return; const next = last ? 'logo' : name; blast = { text, t: 0, stay: last ? 0.62 : 0.95 }; if (last) { rebuild(next, true); shot = 0; } else { prev = form; morph = 0; } },
+    /** The dots fall into one point, blow apart and gather again. At the end of a recording they open quietly into the name instead. */
+    win(last = false) { if (!state || still.matches) return; const next = last ? 'logo' : name; blast = { t: 0, last }; if (last) { rebuild(next, true); shot = 0; } else { prev = form; morph = 0; } },
     /** Makes the reel's scenes one at a time. Resolves to false if `wanted` stops being true. */
     async prepare(ids, wanted) { const all = {}; for (const id of ids) { await new Promise((r) => setTimeout(r, 30)); if (!wanted()) return false; if (id === 'ship') { make.ship(); dots?.warm(); } else all[id] = FINE[id] ? F.densely(FINE[id]) : ((f) => ({ ...f, alpha: f.alpha * 1.6 }))(make[id]()); } await document.fonts.ready; all.logo = F.densely(FINE.logo); reel = all; return true; },
     refresh: () => still.matches && draw(0),
