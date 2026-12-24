@@ -32,7 +32,7 @@
 </aside>
 <main>
   <section class="stage" aria-label="Live agent view">
-    <canvas id="stage" aria-hidden="true"></canvas>
+    <canvas id="points" aria-hidden="true"></canvas><canvas id="stage" aria-hidden="true"></canvas>
     <i class="k tl"></i><i class="k tr"></i><i class="k bl"></i><i class="k br"></i>
     <div class="title"><p><mark id="tag"></mark> <span id="rec"></span></p><h1 id="headline"></h1><p id="subline"></p></div>
     <dl id="readout"></dl>
@@ -46,6 +46,8 @@
     <section><h2>04 Review matrix <span id="matrix-count"></span></h2><canvas id="matrix" role="img" aria-label="Every review so far, colored by how you answered"></canvas></section>
     <section><h2>05 Tokens, 7 days</h2><canvas id="tokens" role="img" aria-label="Tokens used in this app each day"></canvas></section>
     <section><h2>06 This computer</h2><p class="gauges"><b id="cpu">?</b> cpu <b id="ram">?</b> memory</p><canvas id="pc" role="img" aria-label="Processor and memory use over the last two minutes"></canvas></section>
+    <section><h2>07 Reply times <span id="reply-last"></span></h2><canvas id="replies" role="img" aria-label="How long each recent reply took"></canvas></section>
+    <section><h2>08 Your messages <span id="sent-count"></span></h2><canvas id="sent" role="img" aria-label="The length of each message you sent"></canvas></section>
   </div>
 </main>
 <section class="talk">

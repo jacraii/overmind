@@ -1,0 +1,85 @@
+// Draws the dots on the graphics card, plus two kinds of surface: black ones that hide what's behind them, and the ring of words.
+export const MAX = 110000;
+const VERT = `precision highp float;
+attribute vec3 a, b, ca, cb; attribute float i;
+uniform float ease, morph, S, d, size, na, nb, k, heat, t, alpha, level; uniform vec2 o, R; uniform vec4 rot;
+varying vec4 col;
+void main() {
+  vec3 p = mix(a, b, ease) * (1. + sin(i * 12.9 + t * 9.) * heat);
+  float sw = sin(morph * 3.14159) * .2 * sin(i * 1.7), X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x, z = p.y * rot.w + Z * rot.z, q = 1. / (1. - z * k);
+  vec2 at = vec2(o.x + (X + sw) * S * q, o.y - (p.y * rot.z - Z * rot.w + sw * cos(i)) * S * q);
+  gl_Position = vec4(at.x / R.x * 2. - 1., 1. - at.y / R.y * 2., -z * .3, 1.);
+  gl_PointSize = max(1., size * d * (.95 + z * .3) * q);
+  col = vec4(mix(ca, cb, ease), mix(step(i, na), step(i, nb), ease) * mix(clamp(.55 + z * .55, .08, 1.), 1., level) * alpha);
+}`;
+const FRAG = 'precision mediump float; varying vec4 col; void main() { gl_FragColor = col; }';
+const MESH_VERT = `precision highp float;
+attribute vec3 p; attribute vec2 uv;
+uniform float S, k; uniform vec2 o, R; uniform vec4 rot;
+varying vec2 at; varying float z;
+void main() {
+  float X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x; z = p.y * rot.w + Z * rot.z; float q = 1. / (1. - z * k);
+  gl_Position = vec4((o.x + X * S * q) / R.x * 2. - 1., 1. - (o.y - (p.y * rot.z - Z * rot.w) * S * q) / R.y * 2., -z * .3 + .004, 1.); at = uv;
+}`;
+const MESH_FRAG = `precision mediump float; varying vec2 at; varying float z; uniform sampler2D words; uniform float worded, alpha;
+void main() { gl_FragColor = worded > .5 ? vec4((texture2D(words, at).rgb + .035) * (.1 + .95 * smoothstep(-.7, .75, z)), alpha) : vec4(0., 0., 0., 1.); }`;
+
+/** Returns null when this computer can't do it, so the plain drawing is used instead. */
+export function createPoints(canvas) {
+  const gl = canvas.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'low-power' });
+  if (!gl) return null;
+  const build = (vert, frag) => {
+    const p = gl.createProgram();
+    for (const [type, code] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(p, s); }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'The picture could not be drawn.');
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
+    return { p, u, at: (name) => gl.getAttribLocation(p, name) };
+  };
+  let dots, mesh;
+  try { dots = build(VERT, FRAG); mesh = build(MESH_VERT, MESH_FRAG); } catch { return null; }
+  const buffer = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+  const order = buffer(Float32Array.from({ length: MAX }, (_, i) => i)), kept = new Map();
+  // Forms are sent to the graphics card once and dropped when they're no longer on screen.
+  const load = (form) => {
+    if (!kept.has(form)) {
+      const k = { p: buffer(form.p), c: buffer(form.c) };
+      if (form.solid) { k.solid = buffer(form.solid); k.count = form.solid.length / 5; }
+      if (form.words) { k.words = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, k.words); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, form.words); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+      kept.set(form, k);
+    }
+    return kept.get(form);
+  };
+  const feed = (prog, name, buf, size, type = gl.FLOAT, unit = false, stride = 0, skip = 0) => { const at = prog.at(name); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, type, unit, stride, skip); };
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', () => { lost = true; });
+
+  return {
+    get lost() { return lost; },
+    draw(v, prev, form) {
+      const w = Math.round(v.W * v.d), h = Math.round(v.H * v.d);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      const A = load(prev), B = load(form);
+      for (const [f, k] of kept) if (f !== prev && f !== form) { for (const b of [k.p, k.c, k.solid]) if (b) gl.deleteBuffer(b); if (k.words) gl.deleteTexture(k.words); kept.delete(f); }
+      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
+      const common = ({ u }) => { gl.uniform1f(u.S, v.S); gl.uniform1f(u.k, v.k); gl.uniform2f(u.o, v.cx, v.cy); gl.uniform2f(u.R, v.W, v.H); gl.uniform4f(u.rot, v.c, v.s, v.ct, v.st); };
+      const surface = B.solid && (form.words || v.ease > 0.93);
+      if (surface) {
+        gl.useProgram(mesh.p); common(mesh); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1f(mesh.u.worded, form.words ? 1 : 0); gl.uniform1f(mesh.u.alpha, v.ease * v.ease);
+        if (B.words) gl.bindTexture(gl.TEXTURE_2D, B.words);
+        feed(mesh, 'p', B.solid, 3, gl.FLOAT, false, 20, 0); feed(mesh, 'uv', B.solid, 2, gl.FLOAT, false, 20, 12);
+        gl.drawArrays(gl.TRIANGLES, 0, B.count);
+        gl.disableVertexAttribArray(mesh.at('p')); gl.disableVertexAttribArray(mesh.at('uv'));
+      } else gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(dots.p); common(dots); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      const lerp = (key) => prev[key] + (form[key] - prev[key]) * v.ease;
+      for (const [name, value] of Object.entries({ ease: v.ease, morph: v.morph, d: v.d, size: lerp('size'), na: prev.n - 1, nb: form.n - 1, heat: v.heat * 0.02, t: v.clock % 600, alpha: lerp('alpha'), level: form.flat ? 1 : form.level ?? 0 })) gl.uniform1f(dots.u[name], value);
+      feed(dots, 'a', A.p, 3); feed(dots, 'b', B.p, 3); feed(dots, 'ca', A.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'cb', B.c, 3, gl.UNSIGNED_BYTE, true); feed(dots, 'i', order, 1);
+      gl.drawArrays(gl.POINTS, 0, Math.max(prev.n, form.n));
+      for (const n of ['a', 'b', 'ca', 'cb', 'i']) gl.disableVertexAttribArray(dots.at(n));
+      gl.depthMask(true);
+    },
+  };
+}

@@ -18,6 +18,8 @@ const FILES = {
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/diagrams.js': ['public/diagrams.js', 'text/javascript; charset=utf-8'],
+  '/forms.js': ['public/forms.js', 'text/javascript; charset=utf-8'],
+  '/points.js': ['public/points.js', 'text/javascript; charset=utf-8'],
   '/stage.js': ['public/stage.js', 'text/javascript; charset=utf-8'],
   '/grotesk.woff2': [path.join(FONTS, '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2'), 'font/woff2'],
   '/mono.woff2': [path.join(FONTS, '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'), 'font/woff2'],

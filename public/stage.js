@@ -1,14 +1,12 @@
-// The big picture in the middle: 2,600 dots that rearrange into different forms.
-// Labels, readouts, clusters, the calendar and the network come from the app's records.
-// The brain, sphere, attractor and knot are drawn for looks; their readouts describe the drawing itself.
-export const COLORS = { claude: '#e07b57', astra: '#8f80ff', practice: '#b9b4aa', user: '#ffffff' };
-export const STATUS = { next: '#8f80ff', doing: '#e07b57', done: '#f3eee6' };
+// The big picture in the middle. The graphics card draws the dots; labels, threads and readouts are drawn on top.
+import { createPoints } from '/points.js';
+import * as F from '/forms.js';
+import { COLORS, CORAL, GOLD, TAU, lorenz, lorenzAt } from '/forms.js';
+export { COLORS, CORAL, FORMS, GOLD, STATUS, dayKey } from '/forms.js';
 export const SAYS = { off: 'Not connected', idle: 'Ready', queued: 'Up next', working: 'Working', waiting: 'Waiting for you' };
 export const still = matchMedia('(prefers-reduced-motion: reduce)');
-export const GOLD = '#f5c451', CORAL = '#e07b57';
 export const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n.toLocaleString('en-US'));
-export const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const TAU = Math.PI * 2, N = 2600, MONO = '"JetBrains Mono", Consolas, monospace';
+const MONO = '"JetBrains Mono", Consolas, monospace';
 
 /** Fits a canvas to its box and keeps it sharp. */
 export function fit(canvas, onSize) {
@@ -37,134 +35,18 @@ export function burst(g, cx, cy, r, turn, face = CORAL) {
   g.restore();
 }
 
-// Repeatable "random" numbers, so a form looks the same each time.
-const seeded = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`; };
-const RAMP = Array.from({ length: 12 }, (_, i) => (i < 5 ? mix('#6a5cff', '#f4f1ec', i / 4) : i < 8 ? '#f4f1ec' : mix('#f4f1ec', '#e07b57', (i - 7) / 4)));
-const blank = () => ({ p: new Float32Array(N * 3), c: new Array(N).fill('#f4f1ec'), size: 1.7, fit: 1 });
-
-function sphere() {
-  const f = { ...blank(), fit: 0.93 }, r = seeded(4);
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (2 * (i + 0.5)) / N, k = Math.sqrt(1 - y * y), a = i * 2.39996 + r() * 0.12;
-    f.p.set([Math.cos(a) * k, y, Math.sin(a) * k], i * 3);
-    f.c[i] = RAMP[Math.min(11, Math.floor(((1 - y) / 2) * 12))];
-  }
-  return f;
-}
-
-function brain(items) {
-  const f = blank(), r = seeded(9);
-  for (let i = 0; i < N; i++) {
-    const u = r() * 2 - 1, a = r() * TAU, k = Math.sqrt(1 - u * u), part = i / N;
-    let x = Math.cos(a) * k, y = u, z = Math.sin(a) * k;
-    if (part < 0.8) {
-      // Two halves with folds, flat underneath
-      const fold = 1 + 0.045 * Math.sin(x * 11 + Math.sin(y * 9) * 2) + 0.035 * Math.sin(z * 13 + y * 7), skin = part < 0.62 ? 1 : 0.55 + r() * 0.42;
-      x *= 1.08 * fold * skin; y *= (y < 0 ? 0.52 : 0.72) * fold * skin; z *= 0.7 * fold * skin; z += Math.sign(z) * 0.05;
-      y += 0.16 - 0.1 * x * x;
-    } else if (part < 0.91) { const s = 0.75 + r() * 0.25; x = -0.62 + x * 0.36 * s; y = -0.44 + y * 0.22 * s; z *= 0.42 * s; }
-    else { const down = r(); x = -0.16 - down * 0.12 + Math.cos(a) * (0.17 - down * 0.06); z = Math.sin(a) * (0.17 - down * 0.06); y = -0.3 - down * 0.72; }
-    f.p.set([x, y, z], i * 3);
-  }
-  // Each board item lights up its own patch
-  items.slice(-14).forEach((item, n) => {
-    const at = ((n * 431 + 77) % 1600) * 3, [x, y, z] = f.p.slice(at, at + 3);
-    for (let i = 0; i < N; i++) if ((f.p[i * 3] - x) ** 2 + (f.p[i * 3 + 1] - y) ** 2 + (f.p[i * 3 + 2] - z) ** 2 < 0.035) f.c[i] = item.status === 'done' ? '#c9a27e' : STATUS[item.status];
-  });
-  return f;
-}
-
-const lorenz = (() => {
-  const raw = []; let x = 0.1, y = 0, z = 20;
-  for (let i = 0; i < 6400; i++) { const h = 0.0085, a = 10 * (y - x), b = x * (28 - z) - y, c = x * y - (8 / 3) * z; x += a * h; y += b * h; z += c * h; if (i >= 400) raw.push([x, y, z]); }
-  return raw;
-})();
-const lorenzAt = ([x, y, z]) => [x / 15, (z - 25) / 25, y / 30];
-function attractor() {
-  const f = blank(); f.size = 1; f.sway = 0.42; f.fit = 0.86;
-  for (let i = 0; i < N; i++) { f.p.set(lorenzAt(lorenz[Math.floor((i / N) * lorenz.length)]), i * 3); f.c[i] = '#8d8580'; }
-  f.lines = Array.from({ length: 30 }, (_, n) => ({ color: ['#b9b2aa', '#7a6ee0', '#d08a63', '#8f8a86', '#e0a184'][n % 5], alpha: 0.5, pts: lorenz.slice(n * 200, n * 200 + 201).map(lorenzAt) }));
-  return f;
-}
-
-const STRANDS = 30;
-function knot() {
-  const f = { ...blank(), fit: 0.86 }; f.size = 1;
-  const at = (t) => [(Math.sin(t) + 2 * Math.sin(2 * t)) / 3, (Math.cos(t) - 2 * Math.cos(2 * t)) / 3, -Math.sin(3 * t) / 2.6];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((n) => n / l); };
-  const tube = (t, a) => {
-    const p = at(t), q = at(t + 0.01), dir = unit(q.map((n, i) => n - p[i])), n1 = unit(cross(dir, [0, 0, 1])), n2 = cross(dir, n1), r = 0.25;
-    return p.map((n, i) => n + (n1[i] * Math.cos(a) + n2[i] * Math.sin(a)) * r);
-  };
-  f.lines = Array.from({ length: STRANDS }, (_, s) => ({ color: mix(s < STRANDS / 2 ? '#7466ff' : '#f4f1ec', s < STRANDS / 2 ? '#f4f1ec' : '#e07b57', (s % (STRANDS / 2)) / (STRANDS / 2)), alpha: 0.42, pts: Array.from({ length: 181 }, (_, i) => { const t = (i / 180) * TAU; return tube(t, (s / STRANDS) * TAU + t * 2); }) }));
-  for (let i = 0; i < N; i++) { const l = f.lines[i % STRANDS]; f.p.set(l.pts[Math.floor((i / N) * 180)], i * 3); f.c[i] = l.color; }
-  f.marks = [0, 1, 2].map((k) => at((k * TAU) / 3 + 0.55));
-  return f;
-}
-
-// One cluster for every file. Files an agent changed sit in the middle in coral.
-function clusters(files, touched) {
-  const f = { ...blank(), fit: 0.88 }, r = seeded(21), list = files.slice(0, 160).sort((a, b) => touched.has(b) - touched.has(a));
-  const folders = [...new Set(list.map((p) => p.split('/').slice(0, -1).join('/')))], warm = ['#f4b65a', '#f4f1ec', '#d9c06a', '#9b958c', '#f09a5b', '#8f80ff', '#c9beb0'];
-  const n = Math.max(1, list.length), space = 1.02 / Math.sqrt(n + 0.6);
-  f.flat = true; f.size = 1.5; f.spots = [];
-  for (let i = 0; i < N; i++) {
-    const k = i % n, a = k * 2.39996, d = Math.sqrt(k + 0.3) * space, mine = touched.has(list[k]), s = space * (mine ? 0.86 : 0.7) * Math.sqrt(r()), b = r() * TAU;
-    const x = Math.cos(a) * d, y = Math.sin(a) * d;
-    f.p.set([x + Math.cos(b) * s, y + Math.sin(b) * s, (r() - 0.5) * space], i * 3);
-    f.c[i] = !list.length ? '#3a3632' : mine ? CORAL : warm[folders.indexOf(list[k].split('/').slice(0, -1).join('/')) % warm.length];
-    if (i < n && list.length) f.spots[k] = { name: list[k], at: [x, y, 0], mine };
-  }
-  f.folders = folders.length;
-  return f;
-}
-
-// This year, a quarter on each row. A day lights up when tokens were used in this app.
-function calendar(days) {
-  const f = { ...blank(), fit: 0.76 }, year = new Date().getFullYear(), first = new Date(year, 0, 1), length = Math.round((new Date(year + 1, 0, 1) - first) / 864e5), today = dayKey(new Date());
-  const sums = Array.from({ length }, (_, i) => Object.values(days[dayKey(new Date(year, 0, 1 + i))] ?? {}).reduce((t, u) => t + u.input + u.output + u.cacheRead + u.cacheWrite, 0)), top = Math.max(...sums, 1);
-  f.flat = true; f.size = 2; f.labels = []; f.boxes = [0, 1, 2, 3].map((q) => 0.98 - q * 0.52); f.active = sums.filter(Boolean).length; f.total = sums.reduce((a, b) => a + b, 0);
-  const r = seeded(5);
-  for (let i = 0; i < N; i++) {
-    const d = i % length, date = new Date(year, 0, 1 + d), q = Math.floor(date.getMonth() / 3), start = new Date(year, q * 3, 1), n = Math.round((date - start) / 864e5) + ((start.getDay() + 6) % 7);
-    const x = -1.12 + (Math.floor(n / 7) + 0.5) * (2.24 / 14), y = f.boxes[q] - 0.07 - (n % 7) * 0.05, s = sums[d] ? 0.012 + 0.02 * Math.sqrt(sums[d] / top) : 0.004;
-    f.p.set([x + (r() - 0.5) * s * 2, y + (r() - 0.5) * s * 2, 0], i * 3);
-    f.c[i] = dayKey(date) === today ? '#ffffff' : sums[d] ? mix('#c9a27e', CORAL, sums[d] / top) : '#857d74';
-    if (i < length && date.getDate() === 1) f.labels.push({ text: date.toLocaleDateString('en-US', { month: 'short' }), at: [x, f.boxes[q] + 0.03, 0] });
-    if (i < length && dayKey(date) === today) f.today = [x, y, 0];
-  }
-  return f;
-}
-
-// What agents share: everything on the left feeds the board, and every agent reads the board.
-function layers(state, files) {
-  const f = blank(), { project, agents } = state;
-  f.flat = true; f.size = 2.2; f.wide = true;
-  f.inputs = [...project.board.decisions.map((d) => d.text), ...project.board.items.map((i) => i.text), ...files, 'project board', 'decisions', 'chat history', 'reviews', 'usage'].slice(0, 26);
-  f.agents = agents;
-  const row = (i, n, h) => (n < 2 ? 0 : h - (i / (n - 1)) * h * 2);
-  f.left = f.inputs.map((_, i) => [-0.72, row(i, f.inputs.length, Math.min(0.62, f.inputs.length * 0.045)), 0]);
-  f.mid = Array.from({ length: 38 }, (_, i) => [0, row(i, 38, 0.84), 0]);
-  f.right = agents.flatMap((a, k) => Array.from({ length: 7 }, (_, i) => [0.74, row(k, agents.length, 0.42) + row(i, 7, 0.1), 0]));
-  const all = [...f.left, ...f.mid, ...f.right];
-  for (let i = 0; i < N; i++) { f.p.set(all[i % all.length], i * 3); f.c[i] = '#ffffff'; }
-  f.links = f.left.length * f.mid.length + f.mid.length * f.right.length;
-  return f;
-}
-
-export const FORMS = {
-  brain: ['Brain', 'SECOND BRAIN'], sphere: ['Sphere', 'SHAPE OF A THOUGHT'], attractor: ['Orbit', 'CHAOTIC REASONING'],
-  knot: ['Knot', 'TREFOIL MANIFOLD'], layers: ['Network', 'SHARED CONTEXT'], clusters: ['Files', 'FILE CLUSTERS'], calendar: ['Calendar', 'TOKEN CALENDAR'],
-};
-
-export function createStage(canvas) {
+export function createStage(canvas, under) {
   const view = fit(canvas, () => { cache = null; if (form?.wide) rebuild(name, false); if (still.matches) draw(0); });
   const { g } = view, options = { labels: true, spin: true };
-  let state = null, files = [], cpu = 0, name = 'brain', form = brain([]), prev = form, morph = 1, turn = 0.35, clock = 0, heat = 0, head = 0, last = 0, fps = 0, cache = null, tags = [], sparks = [], margin = 0;
+  let state = null, files = [], cpu = 0, name = 'brain', form = F.sphere(), prev = form, morph = 1, turn = 0.35, clock = 0, heat = 0, head = 0, last = 0, fps = 0, cache = null, tags = [], sparks = [], margin = 0, dots = createPoints(under);
   const sig = {};
 
-  const make = { brain: () => brain(state?.project.board.items ?? []), sphere, attractor, knot, clusters: () => clusters(files, touched()), calendar: () => calendar(state?.usage.days ?? {}), layers: () => layers(state, files) };
+  // Shapes that never change are kept, so switching back to them is instant.
+  const once = {}, keep = (id, fn) => () => (once[id] ??= fn());
+  const make = {
+    brain: () => F.brain(state?.project.board.items ?? []), sphere: keep('sphere', F.sphere), spark: keep('spark', () => F.spark(RAYS)), ship: keep('ship', F.ship), field: keep('field', F.field), attractor: keep('attractor', F.attractor), knot: keep('knot', F.knot),
+    city: () => F.city(files, touched()), ring: () => F.ring(state, files), clusters: () => F.clusters(files, touched()), calendar: () => F.calendar(state?.usage.days ?? {}), layers: () => F.layers(state, files),
+  };
   const touched = () => new Set(Object.values(state?.project.rooms ?? {}).flat().flatMap((m) => m.files ?? []).map((p) => p.replaceAll('\\', '/')));
 
   function draw(dt) {
@@ -173,14 +55,17 @@ export function createStage(canvas) {
     clock += dt; morph = still.matches ? 1 : Math.min(1, morph + dt / 1.5);
     const ease = morph * morph * (3 - 2 * morph), busy = state.agents.some((a) => a.status === 'working'), waiting = state.agents.some((a) => a.status === 'waiting');
     heat += ((busy ? 1 : waiting ? 0.4 : 0) - heat) * Math.min(1, dt * 2.5);
-    if (form.flat || form.sway) { const home = Math.round(turn / TAU) * TAU; turn += (home + (form.wide ? 0 : Math.sin(clock * 0.4) * (form.sway ?? 0.16) * options.spin) - turn) * Math.min(1, dt * 3 + (still.matches ? 1 : 0)); }
+    if (form.flat || form.sway) { const at = form.home ?? 0, home = Math.round((turn - at) / TAU) * TAU + at; turn += (home + (form.wide ? 0 : Math.sin(clock * 0.4) * (form.sway ?? 0.16) * options.spin) - turn) * Math.min(1, dt * 3 + (still.matches ? 1 : 0)); }
     else if (options.spin) turn += dt * (0.22 + heat * 0.5);
 
     g.clearRect(0, 0, W, H);
-    const cx = W / 2, cy = H * (W < 480 ? 0.54 : 0.49), S = Math.min(W * 0.4, H * 0.41) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease), tilt = form.flat ? 0 : 0.16 + Math.sin(clock * 0.21) * 0.06;
+    const cx = W / 2, cy = H * (W < 480 ? 0.54 : 0.49), S = Math.min(W * 0.4, H * 0.41) * (form.wide ? 1 : prev.fit + (form.fit - prev.fit) * ease), tilt = prev.tilt + (form.tilt - prev.tilt) * ease + (form.flat ? 0 : Math.sin(clock * 0.21) * 0.05), lens = form.flat ? 0 : 0.2;
     const s = Math.sin(turn), c = Math.cos(turn), st = Math.sin(tilt), ct = Math.cos(tilt);
-    const at = ([x, y, z]) => { const X = x * c - z * s, Z = x * s + z * c; return [cx + X * S, cy - (y * ct - Z * st) * S, y * st + Z * ct]; };
-    const P = new Float32Array(N * 3);
+    const at = ([x, y, z]) => { const X = x * c - z * s, Z = x * s + z * c; const d = y * st + Z * ct, q = 1 / (1 - d * lens); return [cx + X * S * q, cy - (y * ct - Z * st) * S * q, d]; };
+    const spot = (i) => at([form.p[i * 3], form.p[i * 3 + 1], form.p[i * 3 + 2]]);
+    if (dots?.lost) dots = null;
+    under.hidden = !dots;
+    if (dots) dots.draw({ W, H, d: view.d, cx, cy, S, c, s, ct, st, k: lens, ease, morph, heat, clock }, prev, form); else plain(at, ease);
 
     if (form.lines) for (const line of form.lines) {
       g.strokeStyle = line.color; g.globalAlpha = line.alpha * ease * ease; g.lineWidth = 0.9; g.beginPath();
@@ -193,19 +78,6 @@ export function createStage(canvas) {
       for (const l of form.labels) { const q = at(l.at); label(l.text, q[0], q[1], '#8f8981'); }
     }
 
-    // The dots
-    const jitter = heat * 0.02;
-    let color = '';
-    for (let i = 0; i < N; i++) {
-      const j = i * 3, wob = jitter ? Math.sin(i * 12.9 + clock * 9) * jitter : 0, k = 1 + wob;
-      const x = (prev.p[j] + (form.p[j] - prev.p[j]) * ease) * k, y = (prev.p[j + 1] + (form.p[j + 1] - prev.p[j + 1]) * ease) * k, z = (prev.p[j + 2] + (form.p[j + 2] - prev.p[j + 2]) * ease) * k;
-      const swirl = Math.sin(morph * Math.PI) * 0.22 * Math.sin(i * 1.7), X = x * c - z * s, Z = x * s + z * c;
-      const px = P[j] = cx + (X + swirl) * S, py = P[j + 1] = cy - (y * ct - Z * st + swirl * Math.cos(i)) * S, pz = P[j + 2] = y * st + Z * ct;
-      const next = (ease < 0.5 ? prev : form).c[i]; if (next !== color) g.fillStyle = color = next;
-      g.globalAlpha = form.lines ? 0.5 - ease * 0.3 : form.flat ? 0.95 : Math.max(0.14, Math.min(1, 0.58 + pz * 0.5));
-      const d = form.size * (form.flat || form.lines ? 1 : 0.95 + pz * 0.35);
-      g.fillRect(px - d / 2, py - d / 2, d, d);
-    }
     if (name === 'attractor') comet(at, ease, dt);
     if (name === 'brain' && W > 620 && H > 420) scopes(W, H, ease); else margin = 0;
 
@@ -213,13 +85,15 @@ export function createStage(canvas) {
     if (options.labels && ease > 0.6) {
       if (name === 'knot') form.marks.forEach((m, i) => { const q = at(m); note(`crossing ${i + 1}/3`, q[0], q[1], i % 2 ? -1 : 1); });
       if (name === 'clusters') form.spots.slice(0, 40).filter((q, i) => q?.mine || i % 13 === 4).slice(0, 5).forEach((q, i) => { const b = at(q.at); note(q.name.split('/').at(-1), b[0], b[1], i % 2 ? -1 : 1); });
+      if (name === 'city' && form.spots.length) { const tall = [...form.spots].sort((a, b) => b.mine - a.mine || b.h - a.h); [tall[0], tall[2], tall[4]].filter(Boolean).forEach((q, i) => card(`city / ${q.name.split('/').at(-1)}`, at(q.at), [1, -1, 1][i], [-40, -14, 12][i])); }
+      if (name === 'ship') form.spots.forEach((q, i) => card(`ship / ${q.name}`, at(q.at), i === 2 ? -1 : 1, [34, -10, -30][i]));
       if (name === 'calendar' && form.today) { const q = at(form.today); note('today', q[0], q[1], -1); }
-      if (name === 'brain' || name === 'sphere') callouts(W, H, P, ease);
+      if (name === 'brain' || name === 'sphere') callouts(W, H, spot, ease);
     }
     if (H > 330 && W > 420 && name !== 'layers') burst(g, 62, H - 164, Math.min(46, H * 0.085), clock * 0.9);
 
     sparks = sparks.filter((k) => (k.t += dt * 1.1) < 1);
-    for (const k of sparks) if (k.t > 0) { const j = k.i * 3, t = k.t, e = 1 - (1 - t) ** 2; g.globalAlpha = 1 - t; g.fillStyle = k.color; const d = 3.4; g.fillRect(cx + (P[j] - cx) * (0.2 + e * 1.15) - d / 2, cy + (P[j + 1] - cy) * (0.2 + e * 1.15) - d / 2, d, d); }
+    for (const k of sparks) if (k.t > 0) { const t = k.t, [sx, sy] = spot(k.i), e = 1 - (1 - t) ** 2; g.globalAlpha = 1 - t; g.fillStyle = k.color; const d = 3.4; g.fillRect(cx + (sx - cx) * (0.2 + e * 1.15) - d / 2, cy + (sy - cy) * (0.2 + e * 1.15) - d / 2, d, d); }
     g.globalAlpha = 1;
   }
 
@@ -235,11 +109,25 @@ export function createStage(canvas) {
     label(t, bx + 6, by + 13, '#fff', 'left', 11);
   }
 
+  // A small dark card with live screen coordinates
+  function card(text, [x, y], dir, dy) {
+    const t = trim(text.toUpperCase(), 170), w = Math.max(118, g.measureText(t).width + 16), bx = Math.max(6, Math.min(view.W - w - 24, dir > 0 ? x + 26 : x - 26 - w)), by = Math.max(view.W < 560 ? 124 : 0, y + dy);
+    g.globalAlpha = 0.85; g.strokeStyle = '#d9d4cb'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(dir > 0 ? bx : bx + w, by + 16); g.stroke(); g.fillStyle = '#fff'; g.fillRect(x - 2, y - 2, 4, 4);
+    g.fillStyle = 'rgba(6,6,7,.88)'; g.fillRect(bx, by, w, 34); g.globalAlpha = 1; label(t, bx + 8, by + 14, '#fff', 'left', 11); label(`x:${x.toFixed(1)}  y:${y.toFixed(1)}`, bx + 8, by + 27, '#a39c93', 'left', 10);
+  }
+
+  // Used only when the graphics card isn't available
+  function plain(at, ease) {
+    const n = Math.min(form.n, 3000);
+    for (let i = 0; i < n; i++) { const j = i * 3, q = at([0, 1, 2].map((k) => prev.p[j + k] + (form.p[j + k] - prev.p[j + k]) * ease)), c = (ease < 0.5 ? prev : form).c; g.globalAlpha = form.flat ? 0.95 : Math.max(0.14, Math.min(1, 0.58 + q[2] * 0.5)); g.fillStyle = `rgb(${c[j]},${c[j + 1]},${c[j + 2]})`; g.fillRect(q[0] - 1, q[1] - 1, 2, 2); }
+    g.globalAlpha = 1;
+  }
+
   // Filled tags down both sides, each tied to a dot
-  function callouts(W, H, P, ease) {
+  function callouts(W, H, spot, ease) {
     const narrow = W < 560, w = narrow ? 116 : 148, top = Math.max(H * 0.24, narrow ? 132 : 0), room = H * 0.44;
     tags.slice(0, narrow ? 4 : 6).forEach((tag, i) => {
-      const right = i % 2 === 1, row = Math.floor(i / 2), x = right ? W - w - 16 - margin : 16, y = top + row * (room / 2.4) + (right ? -22 : 0), j = ((i * 617 + 211) % 1500) * 3, px = P[j], py = P[j + 1], side = right ? x : x + w;
+      const right = i % 2 === 1, row = Math.floor(i / 2), x = right ? W - w - 16 - margin : 16, y = top + row * (room / 2.4) + (right ? -22 : 0), [px, py] = spot((i * 617 + 211) % 5000), side = right ? x : x + w;
       const color = tag.wait ? GOLD : CORAL;
       g.globalAlpha = tag.dim ? 0.45 : 0.95; g.strokeStyle = tag.dim ? '#a8735c' : tag.wait ? GOLD : '#eab49c'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(side, y + 17); g.lineTo(px, py); g.stroke(); g.strokeRect(px - 4.5, py - 4.5, 9, 9);
@@ -255,7 +143,7 @@ export function createStage(canvas) {
       const x = W - r - 22, y = H * 0.36 + n * (r * 2 + 12);
       g.globalAlpha = 0.8 * ease; g.strokeStyle = '#8a5a48'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
       g.fillStyle = '#d9d4cb'; g.globalAlpha = 0.7 * ease;
-      for (let i = 0; i < N; i += 7) { const j = i * 3, px = form.p[j] * Math.cos(a) - form.p[j + 2] * Math.sin(a), py = up ? form.p[j + 1] : form.p[j + 2]; g.fillRect(x + px * r * 0.76, y - py * r * 0.76, 1, 1); }
+      for (let i = 0; i < form.n; i += Math.floor(form.n / 800)) { const j = i * 3, px = form.p[j] * Math.cos(a) - form.p[j + 2] * Math.sin(a), py = up ? form.p[j + 1] : form.p[j + 2]; g.fillRect(x + px * r * 0.76, y - py * r * 0.76, 1, 1); }
     });
   }
 
@@ -321,7 +209,7 @@ export function createStage(canvas) {
     if (!state) return;
     prev = animate ? form : null; form = make[next](); prev ??= form; name = next; cache = null; morph = animate ? 0 : 1;
     // The network uses the full width, so its dots have to be placed to match.
-    if (form.wide) { const k = (view.W * 0.46) / (Math.min(view.W * 0.4, view.H * 0.41) || 1); for (let i = 0; i < N; i++) form.p[i * 3] *= k; }
+    if (form.wide) { const k = (view.W * 0.46) / (Math.min(view.W * 0.4, view.H * 0.41) || 1); for (let i = 0; i < form.p.length; i += 3) form.p[i] *= k; }
     if (still.matches) draw(0);
   }
 
@@ -331,26 +219,30 @@ export function createStage(canvas) {
     go: (next) => next !== name && rebuild(next, true),
     refresh: () => still.matches && draw(0),
     cpu(v) { cpu = v; },
-    files(list) { files = list; if (['clusters', 'layers'].includes(name)) rebuild(name, name === 'clusters'); },
+    files(list) { files = list; if (['clusters', 'layers', 'city', 'ring'].includes(name)) rebuild(name, !form.wide); },
     update(next, latest) {
       const first = !state; state = next;
       tags = latest;
-      const { project, usage, agents } = state, now = { brain: project.board.items, calendar: usage.days, clusters: [...touched()], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
+      const { project, usage, agents } = state, now = { brain: project.board.items, calendar: usage.days, clusters: [...touched()], city: [...touched()], ring: [project.board, project.activity.length], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
       if (first || (now && sig[name] !== key)) rebuild(name, false);
       sig[name] = key;
       if (still.matches) draw(0);
     },
     // Numbers for the corner. They describe what is on screen right now.
     info() {
-      const n = (v) => v.toFixed(2), rows = {
+      const heading = () => `${Math.round((((turn % TAU) + TAU) % TAU / TAU) * 360)}°`, n = (v) => v.toFixed(2), rows = {
         attractor: () => { const [x, y, z] = lorenz[Math.floor(head)]; return [['x', n(x)], ['y', n(y)], ['z', n(z)], ['lyapunov', '0.906']]; },
-        knot: () => [['crossings', 3], ['genus', 1], ['strands', STRANDS], ['turn', `${Math.round(((turn % TAU) / TAU) * 360)}°`]],
+        knot: () => [['crossings', 3], ['genus', 1], ['strands', form.strands], ['turn', `${Math.round(((turn % TAU) / TAU) * 360)}°`]],
         layers: () => [['inputs', form.inputs?.length ?? 0], ['links', count(form.links ?? 0)], ['agents', state.agents.length], ['ready', state.agents.filter((a) => a.connected).length]],
-        clusters: () => [['files', files.length], ['folders', files.length ? form.folders ?? 0 : 0], ['changed', touched().size], ['points', count(N)]],
-        calendar: () => [['year', new Date().getFullYear()], ['active days', form.active ?? 0], ['tokens', count(form.total ?? 0)], ['points', count(N)]],
-      }[name]?.() ?? [['form', name], ['points', count(N)], ['morph', `${Math.round(morph * 100)}%`], ['board', state.project.board.items.length]];
+        clusters: () => [['files', files.length], ['folders', files.length ? form.folders ?? 0 : 0], ['changed', touched().size], ['points', form.n.toLocaleString('en-US')]],
+        city: () => [['towers', form.towers ?? 0], ['one per', 'file'], ['changed', touched().size], ['points', form.n.toLocaleString('en-US')]],
+        ship: () => [['points', form.n.toLocaleString('en-US')], ['heading', heading()], ['pitch', `${Math.round(form.tilt * 57.3)}°`], ['morph', `${Math.round(morph * 100)}%`]],
+        field: () => [['strands', form.strands], ['points', form.n.toLocaleString('en-US')], ['turn', heading()], ['morph', `${Math.round(morph * 100)}%`]],
+        ring: () => [['words', form.wordCount ?? 0], ['files', files.length], ['board', state.project.board.items.length], ['turn', heading()]],
+        calendar: () => [['year', new Date().getFullYear()], ['active days', form.active ?? 0], ['tokens', count(form.total ?? 0)], ['points', form.n.toLocaleString('en-US')]],
+      }[name]?.() ?? [['form', name], ['points', form.n.toLocaleString('en-US')], ['morph', `${Math.round(morph * 100)}%`], ['board', state.project.board.items.length]];
       return { rows, fps: still.matches ? 0 : Math.round(fps), clock };
     },
-    pulse({ agentId }) { if (!still.matches) for (let i = 0; i < 46; i++) sparks.push({ i: Math.floor(Math.random() * N), t: -Math.random() * 0.3, color: COLORS[agentId] ?? '#fff' }); },
+    pulse({ agentId }) { if (!still.matches) for (let i = 0; i < 46; i++) sparks.push({ i: Math.floor(Math.random() * form.n), t: -Math.random() * 0.3, color: COLORS[agentId] ?? '#fff' }); },
   };
 }

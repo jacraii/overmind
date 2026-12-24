@@ -9,7 +9,7 @@ export const ANSWERS = { pending: GOLD, approved: '#f4f1ec', changes: CORAL, dec
 
 export function createDiagrams() {
   let state = null, tree = null, system = [], angle = 0;
-  const views = Object.fromEntries(['lanes', 'map', 'matrix', 'tokens', 'pc', 'mini'].map((id) => [id, fit($(id), () => paint(id))]));
+  const views = Object.fromEntries(['lanes', 'map', 'matrix', 'tokens', 'pc', 'mini', 'replies', 'sent'].map((id) => [id, fit($(id), () => paint(id))]));
   const paint = (id) => { const v = views?.[id]; if (!v?.W || !v.H || !state) return; v.g.clearRect(0, 0, v.W, v.H); v.g.globalAlpha = 1; draw[id](v.g, v.W, v.H); };
 
   const draw = {
@@ -53,6 +53,19 @@ export function createDiagrams() {
       const step = W / 60;
       system.forEach((s, i) => { const x = W - (system.length - i) * step; g.fillStyle = '#4a4541'; g.fillRect(x, H - (s.ram / 100) * H, step - 0.8, 1.5); g.fillStyle = i === system.length - 1 ? CORAL : '#d9d4cb'; const h = Math.max(1, (s.cpu / 100) * H); g.fillRect(x, H - h, Math.max(1, step - 1.2), h); });
     },
+    // Seconds between your message and each reply. The dots sit on a time line, tallest is slowest.
+    replies(g, W, H) {
+      const list = waits().slice(-24), top = Math.max(1, ...list.map((w) => w.s)), step = W / 24;
+      g.strokeStyle = LINE; for (const y of [0.5, H / 2, H - 0.5]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      if (!list.length) return text(g, 'no replies yet', W / 2, H / 2 + 14, { align: 'center' });
+      list.forEach((w, i) => { const x = W - (list.length - i - 0.5) * step, y = H - 5 - (w.s / top) * (H - 12); g.strokeStyle = COLORS[w.from] ?? TEXT; g.beginPath(); g.moveTo(x, H - 1); g.lineTo(x, y); g.stroke(); g.fillStyle = i === list.length - 1 ? '#fff' : COLORS[w.from] ?? TEXT; g.fillRect(x - 2.5, y - 2.5, 5, 5); });
+    },
+    // A waveform: one bar per message you sent, as tall as the message is long
+    sent(g, W, H) {
+      const list = mine().slice(-Math.floor(W / 5)), top = Math.max(1, ...list.map((m) => Math.sqrt(m.text.length)));
+      g.fillStyle = LINE; g.fillRect(0, H / 2, W, 1);
+      list.forEach((m, i) => { const h = Math.max(3, (Math.sqrt(m.text.length) / top) * (H - 4)); g.fillStyle = i === list.length - 1 ? CORAL : '#d9d4cb'; g.fillRect(W - (list.length - i) * 5, (H - h) / 2, 3, h); });
+    },
     // A little constellation in the sidebar: one group of stars per agent, bright when it's connected.
     mini(g, W, H) {
       const R = Math.min(W * 0.42, H * 0.44), s = Math.sin(angle), c = Math.cos(angle), n = 54, P = [];
@@ -63,6 +76,8 @@ export function createDiagrams() {
     },
   };
 
+  const all = () => Object.values(state.project.rooms).flat().sort((a, b) => a.at - b.at), mine = () => all().filter((m) => m.from === 'user');
+  const waits = () => Object.values(state.project.rooms).flatMap((room) => { let asked = 0; return room.flatMap((m) => { if (m.from === 'user') { asked = m.at; return []; } const s = asked && (m.at - asked) / 1000; asked = 0; return s ? [{ from: m.from, s, at: m.at }] : []; }); }).sort((a, b) => a.at - b.at);
   const row = (cells, tag = 'td') => { const tr = document.createElement('tr'); for (const c of cells) { const td = document.createElement(tag); td.append(c); tr.append(td); } return tr; };
   const dot = (color, words) => { const s = document.createElement('span'); s.className = 'dot'; s.style.setProperty('--c', color); s.textContent = words; return s; };
   function lists() {
@@ -72,6 +87,7 @@ export function createDiagrams() {
     $('queue-count').textContent = `${items.length - open.length}/${items.length}`;
     $('queue').replaceChildren(...(open.length ? [...open].sort((a, b) => (b.status === 'doing') - (a.status === 'doing')) : items.slice(-6)).slice(0, 7).map((i) => { const li = document.createElement('li'); li.append(dot(STATUS[i.status], i.text)); li.dataset.status = i.status; return li; }));
     if (!items.length) $('queue').append(Object.assign(document.createElement('li'), { textContent: 'the board is empty' }));
+    const last = waits().at(-1); $('reply-last').textContent = last ? last.s < 90 ? `${last.s.toFixed(1)}s` : `${Math.round(last.s / 60)}m` : ''; $('sent-count').textContent = String(mine().length);
     const waiting = state.project.reviews.filter((r) => r.status === 'pending').length;
     $('matrix-count').textContent = waiting ? `${waiting} waiting` : String(state.project.reviews.length);
   }

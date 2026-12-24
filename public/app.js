@@ -2,7 +2,7 @@ import { createStage, FORMS, SAYS, burst, count, dayKey, still } from '/stage.js
 import { createDiagrams } from '/diagrams.js';
 
 const $ = (id) => document.getElementById(id);
-const stage = createStage($('stage')), diagrams = createDiagrams();
+const stage = createStage($('stage'), $('points')), diagrams = createDiagrams();
 let state, room = 'everyone', live = null;
 const drafts = new Map();
 
@@ -99,7 +99,7 @@ function tags(pending) {
 const keys = Object.keys(FORMS);
 function headline() {
   const mood = document.body.dataset.mood, { rows, fps, clock } = stage.info();
-  $('tag').textContent = `VIEW-0${keys.indexOf(stage.form) + 1}`;
+  $('tag').textContent = `VIEW-${String(keys.indexOf(stage.form) + 1).padStart(2, '0')}`;
   $('rec').textContent = { waiting: 'needs you', working: 'working', calm: 'live' }[mood];
   $('headline').textContent = FORMS[stage.form][1];
   $('subline').textContent = `${state.project.name.toLowerCase()} · ${fps} fps · t+${clock.toFixed(1)}s`;
