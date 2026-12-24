@@ -14,6 +14,7 @@ vec3 sail(vec3 p, vec4 boat) {
 // Other kinds of movement: 1 flying outward, 2 pulses of light, 3 drifting, 4 waving, 5 turning like a wheel
 vec3 act(vec3 p, float kind, out float glow) {
   glow = 1.;
+  if (kind > 7.5) return p; // 8: solid, so the far side is dimmed below
   if (kind > .5 && kind < 1.5) { float l = max(length(p.xy), .001), n = mod(l + t * .8, 2.6); n = n * n / 2.6; glow = smoothstep(0., .5, n); return p * (n / l); }
   if (kind > 1.5 && kind < 2.5) glow = .62 + 1.1 * pow(.5 + .5 * sin(p.y * 4. + t * 2.6 + p.x * 1.7), 6.);
   if (kind > 2.5 && kind < 3.5) return p + vec3(sin(t * .7 + p.z * 5.) * .05, sin(t * 1.4 + p.x * 3. + p.z * 7.) * .022, 0.);
@@ -47,9 +48,10 @@ void main() {
   }
   float sw = blast > .5 ? 0. : sin(morph * 3.14159) * .2 * sin(i * 1.7), X = p.x * rot.x - p.z * rot.y, Z = p.x * rot.y + p.z * rot.x, z = p.y * rot.w + Z * rot.z, q = 1. / (1. - z * k);
   vec2 at = vec2(o.x + (X + sw) * S * q, o.y - (p.y * rot.z - Z * rot.w + sw * cos(i)) * S * q);
+  float far = mix(step(7.5, kindA), step(7.5, kindB), mixed) * (1. - smoothstep(-.3, .02, z)) * .88;
   gl_Position = vec4(at.x / R.x * 2. - 1., 1. - at.y / R.y * 2., -z * .3, 1.);
   gl_PointSize = max(1., size * d * (.95 + z * .3) * q);
-  col = vec4(mix(mix(ca, cb, mixed), mix(hot, vec3(1., .95, .85), bang * bang * bang), min(1., bang * 2.6)), mix(step(i, na), step(i, nb), mixed) * mix(clamp(.55 + z * .55, .08, 1.), 1., level) * alpha * mix(ga, gb, mixed) * (1. + bang * .8));
+  col = vec4(mix(mix(ca, cb, mixed), mix(hot, vec3(1., .95, .85), bang * bang * bang), min(1., bang * 2.6)), mix(step(i, na), step(i, nb), mixed) * mix(clamp(.55 + z * .55, .08, 1.), 1., level) * alpha * (1. - far) * mix(ga, gb, mixed) * (1. + bang * .8));
 }`;
 const FRAG = 'precision mediump float; varying vec4 col; void main() { gl_FragColor = col; }';
 const MESH_VERT = `precision highp float;

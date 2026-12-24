@@ -31,20 +31,22 @@ export const densely = (fn) => { dense = true; try { return fn(); } finally { de
 export const blank = (count, more) => { const n = dense ? DENSE : count, extra = count / n; if (dense) more = { ...more, size: Math.max(1, (more.size ?? 1.7) * 0.85), alpha: (more.alpha ?? 1) * extra ** 0.28 }; const f = { p: new Float32Array(n * 3), c: new Uint8Array(n * 3).fill(240), n, size: 1.7, fit: 1, alpha: 1, tilt: 0.16, ...more }; f.set = (i, x, y, z, color) => { const j = i * 3; f.p[j] = x; f.p[j + 1] = y; f.p[j + 2] = z; if (color) { const c = typeof color === 'string' ? rgb(color) : color; f.c[j] = c[0]; f.c[j + 1] = c[1]; f.c[j + 2] = c[2]; } }; return f; };
 
 export function brain(items) {
-  const f = blank(17000, { size: 1.35, alpha: 0.95 }), r = seeded(9);
+  const f = blank(130000, { size: 1.35, alpha: 0.8, kind: 8 }), r = seeded(9);
   // Lobes in soft colors, like a scan
-  const lobes = [[0.75, 0.25, 0.3, '#e9dc7a'], [0.1, 0.62, 0.3, '#f4f1ec'], [-0.72, 0.3, 0.3, '#9d7bff'], [0.35, -0.1, 0.6, '#f0a27e'], [-0.3, 0.05, 0.6, '#8fd0c4'], [-0.62, -0.45, 0, '#b48cff']];
+  const lobes = [[0.75, 0.25, 0.3, '#f2d3b4'], [0.1, 0.62, 0.3, '#f4f1ec'], [-0.72, 0.3, 0.3, '#cfc6f2'], [0.35, -0.1, 0.6, '#e89a78'], [-0.3, 0.05, 0.6, '#f0c3a8'], [-0.62, -0.45, 0, '#d8ccf0']];
   for (let i = 0; i < f.n; i++) {
     const u = r() * 2 - 1, a = r() * TAU, k = Math.sqrt(1 - u * u), part = r();
     let x = Math.cos(a) * k, y = u, z = Math.sin(a) * k, tone;
     if (part < 0.82) {
-      // Two halves with folds, flat underneath. Dots gather on the ridges.
-      let ridge = Math.sin(x * 10 + Math.sin(y * 8 + z * 3) * 2.2) * Math.cos(z * 9 + Math.sin(x * 6) * 1.6);
-      if (ridge < -0.1 && r() < 0.6) { x += (r() - 0.5) * 0.18; y += (r() - 0.5) * 0.18; const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; ridge = Math.sin(x * 10 + Math.sin(y * 8 + z * 3) * 2.2) * Math.cos(z * 9 + Math.sin(x * 6) * 1.6); }
-      const skin = (part < 0.68 ? 1 : 0.6 + r() * 0.38) * (1 + 0.055 * ridge);
+      // Two halves covered in winding folds, flat underneath. Dots leave the grooves and gather on the ridges.
+      const fold = () => Math.min(1, 1.9 * Math.abs(Math.sin(x * 9 + 2.1 * Math.sin(y * 7 + z * 3 + 1.4 * Math.sin(x * 5)) + 1.6 * Math.sin(z * 7 - y * 4 + x * 3) + (z > 0 ? 0 : 1.9))));
+      let ridge = fold();
+      for (let n = 0; n < 3 && ridge < 0.42 && r() < 0.9; n++) { x += (r() - 0.5) * 0.24; y += (r() - 0.5) * 0.24; z += (r() - 0.5) * 0.24; const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; ridge = fold(); }
+      const skin = (part < 0.74 ? 1 : 0.7 + r() * 0.28) * (0.93 + 0.09 * ridge);
       x *= 1.08 * skin; y *= (y < 0 ? 0.52 : 0.72) * skin; z *= 0.72 * skin; z += Math.sign(z) * 0.045; y += 0.17 - 0.1 * x * x;
-      const near = lobes.map(([lx, ly, lz, color]) => [(x - lx) ** 2 + (y - ly) ** 2 + (Math.abs(z) - lz) ** 2, color]).sort((p, q) => p[0] - q[0])[0];
-      tone = mix('#e8e4dc', near[1], Math.max(0, 0.85 - near[0] * 1.5) * (0.35 + r() * 0.65)).map((v) => v * (0.62 + 0.38 * Math.max(0, ridge + 0.4)));
+      let far = Infinity, hue;
+      for (const [lx, ly, lz, color] of lobes) { const d = (x - lx) ** 2 + (y - ly) ** 2 + (Math.abs(z) - lz) ** 2; if (d < far) { far = d; hue = color; } }
+      tone = mix('#e8e4dc', hue, Math.max(0, 0.85 - far * 1.5) * (0.35 + r() * 0.65)).map((v) => v * (0.1 + 0.9 * ridge * ridge));
     } else if (part < 0.92) { const s = 0.72 + r() * 0.28; x = -0.62 + x * 0.36 * s; y = -0.44 + Math.round(y * 9) / 9 * 0.22 * s; z *= 0.44 * s; tone = mix('#cfc9ff', '#f4f1ec', r()); }
     else {
       // The cord, with a few loose nerves

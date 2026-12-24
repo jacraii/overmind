@@ -19,11 +19,14 @@
     <h3>Form</h3>
     <div id="forms" class="grid"></div>
     <div class="switches">
-      <button class="switch" id="labels" role="switch">Labels</button><button class="switch" id="spin" role="switch">Spin</button>
-      <button class="switch" id="cycle" role="switch">Cycle</button><button class="switch" id="cuts" role="switch" title="A new scene every second, like the videos">Fast cuts</button>
-      <button class="switch" id="sound" role="switch">Sound</button><button class="switch" id="aloud" role="switch" title="Reads new replies out loud with a voice on this computer">Speak</button>
-      <button class="switch" id="dots" role="switch" title="Draw the ships and sea as a million dots, or as a solid picture">Dot ship</button><button class="switch" id="glass" role="switch" title="See-through windows over a painting">Glass</button><button class="switch" id="clicks" role="switch" title="A soft click when you press a button">Clicks</button>
+      <button class="switch" id="cycle" role="switch" title="Changes the scene by itself">Cycle</button><button class="switch" id="sound" role="switch">Sound</button>
+<button class="switch" id="aloud" role="switch" title="Reads new replies out loud with a voice on this computer">Speak</button><button class="switch" id="labels" role="switch">Labels</button>
     </div>
+    <details class="more"><summary>More switches</summary><div class="switches">
+      <button class="switch" id="spin" role="switch">Spin</button><button class="switch" id="cuts" role="switch" title="A new scene every second, like the videos">Fast cuts</button>
+      <button class="switch" id="dots" role="switch" title="Draw the ships and sea as a million dots, or as a solid picture">Dot ship</button><button class="switch" id="glass" role="switch" title="See-through windows over a painting">Glass</button>
+      <button class="switch" id="clicks" role="switch" title="A soft click when you press a button">Clicks</button>
+    </div></details>
   </section>
   <canvas id="mini" aria-hidden="true"></canvas>
   <div class="foot">
@@ -33,7 +36,7 @@
     <div class="limit" id="astra-day" hidden></div>
     <div class="limit" id="astra-week" hidden></div>
     <button class="plain" id="backup" hidden></button>
-    <button class="plain" id="show">Show mode</button><button class="plain" id="intro">Play intro</button><button class="plain" id="top12">Play top 12</button><button class="plain" id="story">Play 15-second story</button>
+    <details class="record" id="record"><summary>Record</summary><div><button id="story">15-second story</button><button id="intro">Intro with the ship</button><button id="top12">Top 12 scenes</button><button id="show">Show mode</button></div></details>
   </div>
 </aside>
 <main>
@@ -49,12 +52,8 @@
   <div class="strip">
     <section><h2>01 Agents</h2><table id="agents"></table></section>
     <section><h2>02 Board queue <span id="queue-count"></span></h2><ul id="queue"></ul></section>
-    <section><h2>03 Project files <span id="map-count"></span></h2><canvas id="map" role="img" aria-label="A map of the files in this project"></canvas></section>
-    <section><h2>04 Review matrix <span id="matrix-count"></span></h2><canvas id="matrix" role="img" aria-label="Every review so far, colored by how you answered"></canvas></section>
-    <section><h2>05 Tokens, 7 days</h2><canvas id="tokens" role="img" aria-label="Tokens used in this app each day"></canvas></section>
-    <section><h2>06 This computer</h2><p class="gauges"><b id="cpu">?</b> cpu <b id="ram">?</b> memory</p><canvas id="pc" role="img" aria-label="Processor and memory use over the last two minutes"></canvas></section>
-    <section><h2>07 Reply times <span id="reply-last"></span></h2><canvas id="replies" role="img" aria-label="How long each recent reply took"></canvas></section>
-    <section><h2>08 Your messages <span id="sent-count"></span></h2><canvas id="sent" role="img" aria-label="The length of each message you sent"></canvas></section>
+    <section><h2>03 Tokens, 7 days</h2><canvas id="tokens" role="img" aria-label="Tokens used in this app each day"></canvas></section>
+    <section><h2>04 This computer</h2><p class="gauges"><b id="cpu">?</b> cpu <b id="ram">?</b> memory</p><canvas id="pc" role="img" aria-label="Processor and memory use over the last two minutes"></canvas></section>
   </div>
 </main>
 <section class="talk">
@@ -64,8 +63,9 @@
   <div id="messages" role="log" aria-live="polite"></div>
   <form id="composer">
     <div id="tray" aria-label="Attached" hidden></div>
-    <div class="line"><label for="text" id="prompt"></label><textarea id="text" rows="1" aria-label="Message"></textarea></div>
-    <div class="line"><button type="button" id="attach" class="quiet" title="Or paste, or drop files here">Add picture or video</button><button type="button" id="mic" class="quiet" aria-pressed="false">Talk</button><span class="gap"></span>
+    <div id="ping" role="listbox" aria-label="Who to ping" hidden></div>
+    <div class="line"><label for="text" id="prompt"></label><textarea id="text" rows="1" aria-label="Message" aria-controls="ping" aria-autocomplete="list"></textarea></div>
+    <div class="line"><button type="button" id="at" class="quiet" title="Ping an AI" aria-label="Ping an AI">@</button><button type="button" id="attach" class="quiet" title="Or paste, or drop files here" aria-label="Add picture or video">Add</button><button type="button" id="mic" class="quiet" aria-pressed="false">Talk</button><span class="gap"></span>
       <button type="button" id="stop" class="quiet" hidden>Stop</button><button id="send">Send</button></div>
     <input type="file" id="files" accept="image/*,video/*" multiple hidden>
   </form>

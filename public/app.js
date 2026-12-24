@@ -52,8 +52,11 @@ function format(text) {
   });
   return out;
 }
-const inline = (s) => s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).map((t) =>
-  t.length > 2 && t.startsWith('`') ? el('code', { textContent: t.slice(1, -1) }) : t.length > 4 && t.startsWith('**') ? el('strong', { textContent: t.slice(2, -2) }) : t);
+const inline = (s) => s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).flatMap((t) =>
+  t.length > 2 && t.startsWith('`') ? el('code', { textContent: t.slice(1, -1) }) : t.length > 4 && t.startsWith('**') ? el('strong', { textContent: t.slice(2, -2) }) : t.split(PINGS).map((w, i) => (i % 2 ? tint(el('b', { className: 'at', textContent: w }), idOf(w.slice(1))) : w)));
+// Who a ping reaches, and the other names people type for them
+const PINGS = /(?<![\w@])(@(?:claude|astra|practice|chatgpt|codex|gpt|all|everyone)\b)/i;
+const idOf = (name) => ({ chatgpt: 'astra', codex: 'astra', gpt: 'astra', all: 'user', everyone: 'user' })[name.toLowerCase()] ?? name.toLowerCase();
 
 const agent = (id) => state.agents.find((a) => a.id === id);
 const nameOf = (id) => (id === 'user' ? 'You' : id === 'duet' ? 'Duet' : agent(id)?.name ?? id);
@@ -68,7 +71,8 @@ function render() {
   const pending = project.reviews.filter((r) => r.status === 'pending');
   when('projects', [state.projects, project.id], () => $('project').replaceChildren(...state.projects.map((p) => el('option', { value: p.id, textContent: p.waiting && p.id !== project.id ? `${p.name} (needs you)` : p.name, selected: p.id === project.id, title: p.path }))));
   when('rooms', [agents, room], drawRooms);
-  when('messages', [project.id, room, project.rooms[room]], drawMessages);
+  when('messages', [project.id, room, project.rooms[room], agents.map((a) => [a.connected, a.signing])], drawMessages);
+  arrived(agents);
   when('reviews', pending, () => drawReviews(pending));
   when('board', [project.id, project.board, project.reviews.filter((r) => r.status !== 'pending')], drawBoard);
   when('duet', [{ ...state.duet, checkedAt: 0 }, project.name, agents.map((a) => a.connected)], drawDuet);
@@ -93,7 +97,7 @@ function render() {
   document.querySelectorAll('[data-go=desk]').forEach((b) => { b.textContent = pending.length ? `Board (${pending.length})` : 'Board'; });
   document.title = pending.length ? `(${pending.length}) Needs you` : 'Overmind';
   const box = $('text');
-  box.placeholder = room === 'everyone' ? 'message, or @claude' : 'message';
+  box.placeholder = 'message, or @ to ping an AI';
 }
 
 const stamp = (t) => { const d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':'); };
@@ -127,8 +131,29 @@ function drawRooms() {
   const entry = (id, name, note, status) => tint(el('button', { className: 'room', 'aria-current': room === id, data: { status }, onclick: () => { drafts.set(room, $('text').value); room = id; $('text').value = drafts.get(id) ?? ''; grow(); drawTray(); document.body.dataset.view = 'chat'; tabs(); render(); } },
     el('span', {}, el('strong', { textContent: name }), el('small', { textContent: note }))), id === 'everyone' ? 'user' : id);
   $('rooms').replaceChildren(entry('everyone', 'Everyone', real ? `${real} connected` : 'Practice only', 'idle'),
-    ...state.agents.map((a) => entry(a.id, a.name, a.practice && a.status === 'idle' ? a.maker : SAYS[a.status], a.status)));
+    ...state.agents.map((a) => entry(a.id, a.name, a.practice && a.status === 'idle' ? a.maker : a.connected || a.practice ? SAYS[a.status] : a.signing?.url ? 'Signing in' : 'Sign in', a.status)));
 }
+
+// Each maker's own page does the sign-in. This app only starts it and hears whether it worked.
+const PAGES = { claude: ['Claude\'s own page', 'It uses that account\'s Claude plan.'], astra: ['ChatGPT\'s own page', 'It uses that account\'s Codex limits, so pick the right one.'] };
+function signInCard(a) {
+  const go = (body, url = '/api/agents/signin') => async (e) => { e.preventDefault?.(); const b = e.currentTarget; b.disabled = true; await post(url, { agentId: a.id, ...body?.() }); b.disabled = false; };
+  const [page, plan] = PAGES[a.id], s = a.signing, busy = s && !s.error;
+  if (!busy) return tint(el('section', { className: 'signin' }, el('h3', { textContent: `Connect ${a.name}` }), s?.error && el('p', { className: 'bad', textContent: s.error }),
+    el('button', { textContent: `Sign in to ${a.name}`, onclick: go() }), el('p', { textContent: `Opens ${page} in your browser. Choose Continue with Google there. ${plan}` })), a.id);
+  const code = el('input', { placeholder: 'Code from the page', 'aria-label': 'Code from the page', autocomplete: 'off', spellcheck: false });
+  return tint(el('section', { className: 'signin' }, el('h3', { textContent: `Finish in your browser` }), el('p', { textContent: `Sign in on ${page}, then come back. This changes by itself.` }),
+    s.url && el('details', {}, el('summary', { textContent: 'No page, or it shows a code?' }), el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Open the sign-in page' }),
+      s.code && el('form', { onsubmit: async (e) => { e.preventDefault(); if (code.value.trim() && await post('/api/agents/signin', { agentId: a.id, code: code.value })) toast('Checking the code.'); } }, code, el('button', { className: 'quiet', textContent: 'Use code' }))),
+    el('button', { className: 'quiet', textContent: 'Cancel', onclick: go(null, '/api/agents/signin/stop') })), a.id);
+}
+let here = null;
+function arrived(agents) {
+  const now = agents.filter((a) => a.connected && !a.practice).map((a) => a.id);
+  if (here) for (const id of now) if (!here.includes(id) && signing.has(id)) { toast(`${nameOf(id)} is connected. Say hi.`); if (sound) beep(440, 660, 880); }
+  here = now; signing.clear(); for (const a of agents) if (a.signing) signing.add(a.id);
+}
+const signing = new Set();
 
 function drawMessages() {
   const box = $('messages');
@@ -137,18 +162,22 @@ function drawMessages() {
   const writing = streams.get(`${state.project.id}:${room}`), going = writing && writing.at === state.project.turn?.startedAt;
   if (!list.length) {
     const a = agent(room), off = a && !a.connected;
+    const cards = (room === 'everyone' ? state.agents : [a]).filter((x) => !x.connected && PAGES[x.id]).map(signInCard);
     return box.replaceChildren(el('div', { className: 'empty' },
       el('h2', { textContent: off ? `${a.name} isn't connected` : room === 'everyone' ? 'Talk to all your agents here' : `Chat with ${nameOf(room)}` }),
-      el('p', { textContent: off ? a.setup : a?.practice ? 'A scripted bot for trying the three review buttons. It isn\'t AI and changes no files.' : 'Every agent reads the project board first, so you never have to repeat what another one did.' }),
-      off && el('button', { textContent: 'Check again', onclick: async (e) => { e.target.disabled = true; e.target.textContent = 'Checking'; await post('/api/agents/check'); e.target.disabled = false; e.target.textContent = 'Check again'; } })));
+      off ? null : el('p', { textContent: a?.practice ? 'A scripted bot for trying the three review buttons. It isn\'t AI and changes no files.' : 'Every agent reads the project board first, so you never have to repeat what another one did. Type @ to ping just one.' }),
+      ...cards));
   }
   box.replaceChildren(...list.map((m) => {
     const used = m.usage && `${count((m.usage.input || 0) + (m.usage.output || 0) + (m.usage.cacheRead || 0) + (m.usage.cacheWrite || 0))} tokens`;
     const meta = [m.files?.length && `Changed ${m.files.join(', ')}`, used].filter(Boolean).join('. ');
     return tint(el('article', { className: `msg ${m.from === 'user' ? 'user' : ''} ${m.kind ?? ''}` },
-      el('div', { className: 'who' }, nameOf(m.from), el('time', { textContent: time(m.at) })),
+      el('div', { className: 'who' }, m.from === 'user' ? 'You' : el('button', { type: 'button', textContent: nameOf(m.from), title: `Ping ${nameOf(m.from)}`, onclick: () => ping(m.from) }), el('time', { textContent: time(m.at) })),
       el('div', { className: 'body' }, format(m.text)), ...pictures(m), meta && el('div', { className: 'meta', textContent: meta })), m.from);
   }));
+  // Pinged someone who isn't signed in? The button is right there.
+  const last = list.at(-1), missing = last.kind === 'notice' && agent(last.from);
+  if (missing && !missing.connected && PAGES[missing.id]) box.append(signInCard(missing));
   if (going) showLive(writing);
   box.scrollTop = box.scrollHeight;
 }
@@ -272,7 +301,7 @@ function drawBackup() {
 }
 $('backup').onclick = async () => { if (await post('/api/backup')) toast('Your game is backed up.'); };
 
-async function loadFiles() { try { const res = await fetch('/api/map'); if (res.ok) { const map = await res.json(); diagrams.files(map); stage.files(map.files); } } catch { /* the lost-connection message covers this */ } }
+async function loadFiles() { try { const res = await fetch('/api/map'); if (res.ok) { stage.files((await res.json()).files); } } catch { /* the lost-connection message covers this */ } }
 
 // Sound is off until asked for. The voice is one already on this computer, so nothing is sent anywhere.
 let sound = false, audio, known = null;
@@ -390,6 +419,8 @@ function roll() {
 }
 function cut() { quiet(); clearEnding(); $('says').textContent = ''; film = 0; reel = -1; stage.film(false); document.body.classList.remove('film', 'finale', 'clean'); if (!FORMS[stage.form]) pickForm('brain'); $('cue').hidden = $('boot').hidden = true; }
 const waiting = () => !$('cue').hidden && !['go', 'wait', 'end'].some((c) => $('cue').classList.contains(c));
+for (const b of $('record').querySelectorAll('button')) b.addEventListener('click', () => ($('record').open = false));
+addEventListener('pointerdown', (e) => { if (!$('record').contains(e.target)) $('record').open = false; });
 $('intro').onclick = () => cue(); $('top12').onclick = () => cue('top12'); $('story').onclick = () => cue('story'); $('cue').onclick = () => waiting() && roll();
 addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && waiting()) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(kind); });
 
@@ -424,8 +455,40 @@ tabs();
 
 const box = $('text');
 const grow = () => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };
-box.oninput = grow;
-box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); } };
+box.oninput = () => { grow(); offer(); };
+box.onkeydown = (e) => { if (choose(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); } };
+// Type @ and pick who to ping. Arrows and Enter work, and so does a click.
+let offered = [], chosen = 0;
+const typed = () => box.value.slice(0, box.selectionStart).match(/(?:^|[^\w@])@([\w-]*)$/);
+function offer() {
+  const part = typed()?.[1].toLowerCase();
+  offered = part === undefined || !state ? [] : [...state.agents.map((a) => ({ id: a.id, name: a.name, note: a.connected ? a.practice ? 'Scripted, not AI' : SAYS[a.status] : 'Not signed in', words: [a.id, ...(a.id === 'astra' ? ['chatgpt', 'codex', 'gpt'] : [])] })), { id: 'all', name: 'Everyone', note: 'All connected AIs', words: ['all', 'everyone'] }].filter((o) => o.words.some((w) => w.startsWith(part)));
+  chosen = 0; drawOffer();
+}
+function drawOffer() {
+  $('ping').hidden = !offered.length;
+  $('ping').replaceChildren(...offered.map((o, i) => tint(el('button', { type: 'button', role: 'option', id: `ping-${o.id}`, 'aria-selected': i === chosen, onpointerdown: (e) => e.preventDefault(), onclick: () => take(o) }, el('b', { textContent: `@${o.id}` }), el('small', { textContent: `${o.name === 'Practice bot' || o.id === 'all' ? `${o.name}. ` : ''}${o.note}` })), o.id === 'all' ? 'user' : o.id)));
+  if (offered.length) box.setAttribute('aria-activedescendant', `ping-${offered[chosen].id}`); else box.removeAttribute('aria-activedescendant');
+}
+function choose(e) {
+  if (!offered.length || e.isComposing) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') chosen = (chosen + (e.key === 'ArrowDown' ? 1 : -1) + offered.length) % offered.length;
+  else if (e.key === 'Escape') offered = [];
+  else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') { if (e.key === 'Enter' && typed()?.[1].toLowerCase() === offered[chosen].id) { offered = []; drawOffer(); return false; } e.preventDefault(); take(offered[chosen]); return true; }
+  else return false;
+  e.preventDefault(); e.stopPropagation(); drawOffer(); return true;
+}
+function take(o) {
+  const end = box.selectionStart, start = end - typed()[1].length, after = box.value.slice(end);
+  box.value = `${box.value.slice(0, start)}${o.id}${/^\s/.test(after) ? '' : ' '}${after}`; box.focus(); box.selectionStart = box.selectionEnd = start + o.id.length + 1;
+  offered = []; drawOffer(); grow();
+}
+function ping(id) {
+  const at = box.selectionStart ?? box.value.length, before = box.value.slice(0, at), gap = /[^\s]$/.test(before) ? ' ' : '';
+  box.value = `${before}${gap}@${id ? `${id} ` : ''}${box.value.slice(at)}`; box.focus(); box.selectionStart = box.selectionEnd = at + gap.length + 1 + (id ? id.length + 1 : 0); grow(); offer();
+}
+$('at').onclick = () => ping('');
+box.onblur = () => { offered = []; drawOffer(); };
 $('composer').onsubmit = async (e) => {
   e.preventDefault();
   const text = box.value, sentTo = room, media = trays.get(sentTo) ?? [];

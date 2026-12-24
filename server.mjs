@@ -60,6 +60,8 @@ export function createServer(hub, { port }) {
     '/api/board': (b) => hub.editBoard(b.projectId, b.change ?? {}),
     '/api/duet': (b) => { if (!hub.duet) throw new UserError('The Duet link isn\'t running.'); return hub.duet.act(b); },
     '/api/agents/check': async () => { await Promise.all([...hub.agents.values()].map((a) => a.refresh())); hub.changed(); },
+    '/api/agents/signin': (b) => hub.signIn(b.agentId, b.code),
+    '/api/agents/signin/stop': (b) => hub.stopSignIn(b.agentId),
     '/api/backup': async () => { if (!hub.backup) throw new UserError('Backups aren\'t running.'); await hub.backup.run(); if (hub.backup.error) throw new UserError(hub.backup.error); },
     '/api/project/add': (b) => {
       const folder = path.resolve(String(b.path ?? '').trim().replace(/^"|"$/g, ''));
