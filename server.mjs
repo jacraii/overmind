@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store } from './lib/store.mjs';
 import { Hub, UserError } from './lib/hub.mjs';
-import { Duet, findRepo } from './lib/duet.mjs';
+import { Duet, findRepo, tasksRepo } from './lib/duet.mjs';
 import { projectMedia, savePicture, savedPicture, sendFile } from './lib/media.mjs';
 import { MOST, createHearing, loudness } from './lib/hear.mjs';
 import { Backup } from './lib/backup.mjs';
@@ -150,7 +150,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   server.listen(PORT, '127.0.0.1', () => {
     console.log(`Overmind is running at ${url}\nKeep this window open. Close it to stop.`); open();
     // Only the copy that got the port does any work, so opening the app twice can't mix up saved chats.
-    findRepo(ROOT).then((repo) => { const duet = new Duet(hub, { repo }); hub.changed(); return duet.start(); });
+    findRepo(ROOT).then((repo) => { const duet = new Duet(hub, { repo: tasksRepo(repo) }); hub.changed(); return duet.start(); });
     // data/backups.json can add folders that aren't projects here: { "folders": ["..."], "to": "..." }
     const settings = path.join(path.dirname(store.file), 'backups.json'); let extra = {};
     try { if (fs.existsSync(settings)) extra = JSON.parse(fs.readFileSync(settings, 'utf8')); } catch { console.error('data/backups.json could not be read, so only project folders are backed up.'); }

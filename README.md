@@ -16,7 +16,7 @@ One screen for talking to your coding agents, watching them work and deciding wh
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
 - **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you. Astra's commands always wait, even look-only ones.
 - **Mindview.** Up to 170,000 dots that turn into 24 scenes, from a brain to a city, a galaxy, a storm at sea and fish that become birds. Each scene gives the screen its own color. Click the picture or a scene button to change it. The names in Swarm, Wires, Words, Network and Duet come from your real project, and City has one lit tower per file (the first 150). Everything else, such as the small robots in Swarm, is decoration.
-- **Duet link.** Give Claude Duet a task from anywhere. Duet opens a GitHub issue whose title starts with `Duet:`, it shows up on the board here, and you press Start and pick an agent. Progress and results go back to the issue. Off until you turn it on. It needs the [GitHub CLI](https://cli.github.com) signed in and a private repo, and only takes tasks from the repo's owner or an app they installed. Tested with a hand-made issue, not yet with Duet itself.
+- **Duet link.** Give Claude Duet a task from anywhere. Duet opens a GitHub issue whose title starts with `Duet:`, it shows up on the board here, and you press Start and pick an agent. Progress and results go back to the issue. Off until you turn it on. It needs the [GitHub CLI](https://cli.github.com) signed in and a private repo named like this one plus `-tasks` (for example `you/overmind-tasks`), so the code can be public while tasks stay private. It only takes tasks from the repo's owner or an app they installed. Tested with a hand-made issue, not yet with Duet itself.
 - **The ship.** The dots gather into a full 3D two-masted ship at dusk: sewn sails with real shadows, rigging and pulleys, planking, an anchor, a ship's boat, crew, gulls and choppy waves, in colors measured from the painting that inspired it. The sea gets rougher while an agent is working. It is all drawn by code in `public/sea.js`, with no model or picture files. The **Dot ship** switch draws the ships, sea and sky as about 2.4 million dots instead of a solid picture. If a graphics card can't run it, the ship stays as dots.
 - **Live diagrams.** Agents, the board, tokens per day, and your computer's processor and memory.
 
@@ -58,7 +58,7 @@ Work here counts toward your normal Claude and ChatGPT plan limits. A message to
 
 ## Privacy
 
-The app only accepts connections from the computer it runs on. Chats, boards and pictures you attach stay in the `data` folder, which is never uploaded to GitHub. Your voice never leaves the computer, only the words you choose to send. What you send to an agent, pictures included, goes to the company that makes it. If you turn on the Duet link, task updates and the agent's final reply are posted to your private GitHub repo.
+The app only accepts connections from the computer it runs on. Chats, boards and pictures you attach stay in the `data` folder, which is never uploaded to GitHub. Your voice never leaves the computer, only the words you choose to send. What you send to an agent, pictures included, goes to the company that makes it. If you turn on the Duet link, task updates and the agent's final reply are posted to your private tasks repo on GitHub.
 
 ## For developers
 

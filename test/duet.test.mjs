@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.mjs';
 import { Hub } from '../lib/hub.mjs';
-import { Duet } from '../lib/duet.mjs';
+import { Duet, tasksRepo } from '../lib/duet.mjs';
 
 const until = async (check) => { for (let i = 0; i < 400; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 5)); } throw new Error('Timed out'); };
 const issue = (number, title, more = {}) => ({ number, title, body: 'Red bar at the top', createdAt: '2026-12-23T10:00:00Z', author: { login: 'me', __typename: 'User' }, labels: { nodes: [] }, ...more });
@@ -66,4 +66,15 @@ test('results wait for the internet, practice runs never count as done, and a st
   b.github.issues = [issue(8, 'Duet: one'), issue(9, 'Duet: two')]; await b.duet.act({ action: 'on' });
   for (const number of [8, 9]) await b.duet.act({ action: 'start', number, agentId: 'claude', projectId: b.project.id });
   b.hub.stop(b.project.id); await until(() => b.duet.view().tasks.every((t) => t.status === 'new' && /Stopped/.test(t.note)));
+});
+
+test('tasks live in their own repo, and changing repo starts a clean list', async () => {
+  assert.equal(tasksRepo('me/app'), 'me/app-tasks'); assert.equal(tasksRepo(null), null);
+  const { hub, github, duet } = setup();
+  github.issues = [issue(1, 'Duet: old')]; await duet.act({ action: 'on' }); duet.data.tasks[0].status = 'done';
+  const asked = [], gh = async (args) => { asked.push(args.join(' ')); return JSON.stringify({ data: { repository: { isPrivate: true, issues: { totalCount: 1, nodes: [issue(1, 'Duet: new')] } } } }); };
+  const moved = new Duet(hub, { repo: 'me/app-tasks', gh }); await moved.sync();
+  assert.deepEqual(moved.view().tasks.map((t) => [t.title, t.status]), [['new', 'new']]); assert.match(asked[0], /name=app-tasks/);
+  const missing = new Duet(hub, { repo: 'me/gone-tasks', gh: async () => { throw Object.assign(new Error('x'), { said: "Could not resolve to a Repository with the name 'me/gone-tasks'." }); } });
+  await missing.sync(); assert.match(missing.view().error, /Make a private GitHub repo called me\/gone-tasks/);
 });
