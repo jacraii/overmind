@@ -1,9 +1,10 @@
 import { createStage, FORMS, mix, theme, SAYS, burst, count, dayKey, still } from '/stage.js';
 import { createDiagrams } from '/diagrams.js';
 import { prepare, listen } from '/attach.js';
+import { createWindows } from '/windows.js';
 
 const $ = (id) => document.getElementById(id);
-const stage = createStage($('stage'), $('points')), diagrams = createDiagrams();
+const stage = createStage($('stage'), $('points')), diagrams = createDiagrams(), windows = createWindows();
 let state, room = 'everyone', live = null;
 const streams = new Map(); // replies still being written, so switching chats never loses the start of one
 const drafts = new Map();
@@ -75,6 +76,8 @@ function render() {
   when('activity', project.activity, () => $('activity').replaceChildren(...(project.activity.length ? project.activity.slice(-5).map((a) => el('li', { textContent: `[${stamp(a.at)}] ${nameOf(a.agent)}: ${a.text}` })) : [el('li', { textContent: 'nothing has happened yet' })])));
   when('stage', [state], () => stage.update(state, tags(pending)));
   when('diagrams', state, () => diagrams.update(state));
+  when('windows', state, () => windows.update(state));
+  when('backup', state.backup, drawBackup);
   when('files', [project.id, project.path, !!project.turn], loadFiles);
   announce(pending);
   readAloud(project);
@@ -260,6 +263,14 @@ function drawUsage() {
   $('today').textContent = `${count(t.tokens)} tokens, ${t.turns} ${t.turns === 1 ? 'reply' : 'replies'} today`;
 }
 
+function drawBackup() {
+  const b = state.backup, line = $('backup');
+  line.hidden = !b?.on; if (!b?.on) return;
+  line.dataset.bad = !!b.error; line.textContent = b.error ? 'Game backup failed' : `Game backed up ${time(b.at)}`;
+  line.title = b.error ?? `Checks every 10 minutes and keeps the last 30 versions in ${b.to}. Press to check now.`;
+}
+$('backup').onclick = async () => { if (await post('/api/backup')) toast('Your game is backed up.'); };
+
 async function loadFiles() { try { const res = await fetch('/api/map'); if (res.ok) { const map = await res.json(); diagrams.files(map); stage.files(map.files); } } catch { /* the lost-connection message covers this */ } }
 
 // Sound is off until asked for. The voice is one already on this computer, so nothing is sent anywhere.
@@ -271,6 +282,16 @@ function beep(...notes) {
     level.gain.setValueAtTime(0.0001, t); level.gain.exponentialRampToValueAtTime(0.09, t + 0.01); level.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
     tone.connect(level).connect(audio.destination); tone.start(t); tone.stop(t + 0.25);
   });
+}
+// A soft key press: a tiny burst of noise for the snap and a low note for the body. Down and up sound a little different.
+function click(up) {
+  audio ??= new AudioContext(); audio.resume();
+  const t = audio.currentTime, len = Math.floor(audio.sampleRate * 0.014), noise = audio.createBuffer(1, len, audio.sampleRate), bits = noise.getChannelData(0);
+  for (let i = 0; i < len; i++) bits[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+  const snap = audio.createBufferSource(), band = audio.createBiquadFilter(), loud = audio.createGain(), body = audio.createOscillator(), low = audio.createGain();
+  snap.buffer = noise; band.type = 'bandpass'; band.frequency.value = up ? 3600 : 2300; band.Q.value = 0.9; loud.gain.value = up ? 0.12 : 0.24;
+  body.frequency.setValueAtTime(up ? 250 : 170, t); body.frequency.exponentialRampToValueAtTime(up ? 180 : 80, t + 0.05); low.gain.setValueAtTime(up ? 0.05 : 0.16, t); low.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  snap.connect(band).connect(loud).connect(audio.destination); body.connect(low).connect(audio.destination); snap.start(t); body.start(t); body.stop(t + 0.07);
 }
 window.speechSynthesis?.getVoices(); // the first ask only starts loading them
 const voiceHere = () => window.speechSynthesis?.getVoices().filter((v) => v.localService && v.lang.startsWith('en')).sort((a, b) => b.lang.includes('GB') - a.lang.includes('GB'))[0];
@@ -306,6 +327,13 @@ $('aloud').onclick = () => {
   aloud = aloud ? 0 : Date.now(); flip('aloud', !!aloud);
   if (!aloud) window.speechSynthesis?.cancel(); else say('I will read replies out loud.');
 };
+// These two are remembered on this computer. Both start on.
+const kept = { glass: localStorage.getItem('glass') !== 'off', clicks: localStorage.getItem('clicks') !== 'off' };
+for (const id of ['glass', 'clicks']) { flip(id, kept[id]); $(id).onclick = () => { kept[id] = !kept[id]; localStorage.setItem(id, kept[id] ? 'on' : 'off'); flip(id, kept[id]); document.body.classList.toggle('glass', kept.glass); }; }
+document.body.classList.toggle('glass', kept.glass);
+const pressed = (e) => { const b = e.target.closest?.('button, select, summary, [role=button]'); return kept.clicks && b && !b.disabled; };
+addEventListener('pointerdown', (e) => pressed(e) && click(false)); addEventListener('pointerup', (e) => pressed(e) && click(true));
+addEventListener('click', (e) => e.detail === 0 && e.isTrusted && pressed(e) && click(false)); // pressed with the keyboard
 let cycle = false, cycled = 0, cuts = false;
 for (const id of ['labels', 'spin']) { flip(id, true); $(id).onclick = () => { stage.options[id] = !stage.options[id]; flip(id, stage.options[id]); stage.refresh(); }; }
 flip('sound', false); flip('cycle', false); flip('cuts', false);

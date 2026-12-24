@@ -9,6 +9,7 @@ import { Hub, UserError } from './lib/hub.mjs';
 import { Duet, findRepo } from './lib/duet.mjs';
 import { projectMedia, savePicture, savedPicture, sendFile } from './lib/media.mjs';
 import { MOST, createHearing, loudness } from './lib/hear.mjs';
+import { Backup } from './lib/backup.mjs';
 import { createMonitor, listFiles } from './lib/system.mjs';
 import { createClaude } from './lib/agents/claude.mjs';
 import { createPractice } from './lib/agents/practice.mjs';
@@ -21,6 +22,9 @@ const FILES = {
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/attach.js': ['public/attach.js', 'text/javascript; charset=utf-8'],
+  '/windows.js': ['public/windows.js', 'text/javascript; charset=utf-8'],
+  '/painting.jpg': ['public/painting.jpg', 'image/jpeg'],
+  '/glass.jpg': ['public/glass.jpg', 'image/jpeg'],
   '/diagrams.js': ['public/diagrams.js', 'text/javascript; charset=utf-8'],
   '/forms.js': ['public/forms.js', 'text/javascript; charset=utf-8'],
   '/scenes.js': ['public/scenes.js', 'text/javascript; charset=utf-8'],
@@ -54,6 +58,7 @@ export function createServer(hub, { port }) {
     '/api/board': (b) => hub.editBoard(b.projectId, b.change ?? {}),
     '/api/duet': (b) => { if (!hub.duet) throw new UserError('The Duet link isn\'t running.'); return hub.duet.act(b); },
     '/api/agents/check': async () => { await Promise.all([...hub.agents.values()].map((a) => a.refresh())); hub.changed(); },
+    '/api/backup': async () => { if (!hub.backup) throw new UserError('Backups aren\'t running.'); await hub.backup.run(); if (hub.backup.error) throw new UserError(hub.backup.error); },
     '/api/project/add': (b) => {
       const folder = path.resolve(String(b.path ?? '').trim().replace(/^"|"$/g, ''));
       if (!b.path?.trim() || !fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw new UserError('That folder was not found. Copy its full path from File Explorer.');
@@ -142,6 +147,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.log(`Overmind is running at ${url}\nKeep this window open. Close it to stop.`); open();
     // Only the copy that got the port does any work, so opening the app twice can't mix up saved chats.
     findRepo(ROOT).then((repo) => { const duet = new Duet(hub, { repo }); hub.changed(); return duet.start(); });
+    // data/backups.json can add folders that aren't projects here: { "folders": ["..."], "to": "..." }
+    const settings = path.join(path.dirname(store.file), 'backups.json'); let extra = {};
+    try { if (fs.existsSync(settings)) extra = JSON.parse(fs.readFileSync(settings, 'utf8')); } catch { console.error('data/backups.json could not be read, so only project folders are backed up.'); }
+    hub.backup = new Backup({ folders: () => [...extra.folders ?? [], ...Object.values(store.state.projects).map((p) => p.path).filter((p) => fs.existsSync(p))], autosaves: process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Roblox/RobloxStudio/AutoSaves'), to: extra.to ?? path.join(ROOT, '..', 'Game Backups', 'Automatic'), onChange: () => hub.changed() }).start();
     Promise.all(agents.map((a) => a.refresh())).then(() => hub.changed());
   });
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { for (const id of hub.running.keys()) hub.stop(id); store.flush(); process.exit(0); });

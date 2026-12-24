@@ -10,7 +10,7 @@ export const ANSWERS = { pending: GOLD, approved: '#f4f1ec', changes: CORAL, dec
 export function createDiagrams() {
   let state = null, tree = null, system = [], angle = 0;
   const views = Object.fromEntries(['lanes', 'map', 'matrix', 'tokens', 'pc', 'mini', 'replies', 'sent'].map((id) => [id, fit($(id), () => paint(id))]));
-  const paint = (id) => { const v = views?.[id]; if (!v?.W || !v.H || !state) return; v.g.clearRect(0, 0, v.W, v.H); v.g.globalAlpha = 1; draw[id](v.g, v.W, v.H); };
+  const paint = (id) => { const v = views?.[id]; if (!v?.W || !v.H || !state || (id === 'mini' && v.H < 50)) return; v.g.clearRect(0, 0, v.W, v.H); v.g.globalAlpha = 1; draw[id](v.g, v.W, v.H); };
 
   const draw = {
     // One bar per minute
