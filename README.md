@@ -2,7 +2,7 @@
 
 One screen for talking to your coding agents, watching them work and deciding what they're allowed to do.
 
-![Overmind with the practice bot waiting for a review](docs/screenshot.jpg)
+![Overmind with sample chats and numbers](docs/screenshot.jpg)
 
 ## What it does
 
@@ -34,9 +34,11 @@ One screen for talking to your coding agents, watching them work and deciding wh
 
 | Agent | Status |
 | --- | --- |
-| Claude | Built with Anthropic's Claude Agent SDK. Tested with a stand-in, not yet with a signed-in account. |
-| Astra (Codex) | Built with OpenAI's Codex app-server. The tests run the real Codex program against a pretend AI, not yet with a signed-in account. |
+| Claude | Works. Signed in with a real account and replied in chat, December 2026. Built with Anthropic's Claude Agent SDK. |
+| Astra (Codex) | Works. Signed in with a real account and replied in chat, December 2026. Built with OpenAI's Codex app-server. |
 | Practice bot | Works. It is scripted, not AI, and changes no files. |
+
+Approving file edits is covered by the automatic tests, but hasn't been confirmed with the real accounts yet.
 
 ## Start it
 
