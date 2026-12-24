@@ -1,4 +1,4 @@
-// Draws the dots on the graphics card, plus two kinds of surface: black ones that hide what's behind them, and the ring of words.
+// Draws the dots on the graphics card, plus two kinds of surface: plain ones that hide what's behind them, and the ring of words.
 export const MAX = 110000;
 const VERT = `precision highp float;
 attribute vec3 a, b, ca, cb; attribute float i;
@@ -22,7 +22,7 @@ void main() {
   gl_Position = vec4((o.x + X * S * q) / R.x * 2. - 1., 1. - (o.y - (p.y * rot.z - Z * rot.w) * S * q) / R.y * 2., -z * .3 + .004, 1.); at = uv;
 }`;
 const MESH_FRAG = `precision mediump float; varying vec2 at; varying float z; uniform sampler2D words; uniform float worded, alpha;
-void main() { gl_FragColor = worded > .5 ? vec4((texture2D(words, at).rgb + .035) * (.1 + .95 * smoothstep(-.7, .75, z)), alpha) : vec4(0., 0., 0., 1.); }`;
+void main() { gl_FragColor = worded > .5 ? vec4((texture2D(words, at).rgb + .035) * (.1 + .95 * smoothstep(-.7, .75, z)), alpha) : vec4(vec3(at.x) * smoothstep(.87, 1., alpha), 1.); }`;
 
 /** Returns null when this computer can't do it, so the plain drawing is used instead. */
 export function createPoints(canvas) {

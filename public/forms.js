@@ -107,38 +107,36 @@ export function city(files, touched) {
   return rest(f);
 }
 
+// A plain cargo ship: smooth grey hull, speckled blocks on deck, one mast and one square funnel.
 export function ship() {
-  const f = blank(60000, { size: 1, alpha: 0.8, tilt: 0.42, home: 0.55, sway: 0.5, fit: 1.05 }), r = seeded(12), L = 1.12;
-  const beam = (x) => 0.165 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x / L), x > 0 ? 2.1 : 4)), x > 0 ? 0.8 : 0.6), deck = (x) => 0.02 + 0.075 * (x / L) ** 2 * (x > 0 ? 1.3 : 0.7);
-  const hull = (x, t, side) => [x - t * t * 0.07 * Math.sign(x) * (x / L) ** 2, deck(x) - t * 0.24, side * beam(x) * Math.sqrt(1 - t ** 3.4)], solid = [];
-  const quad = (...q) => { for (const k of [0, 1, 2, 0, 2, 3]) solid.push(...q[k], 0, 0); };
-  for (let i = 0; i < 48; i++) {
-    const x0 = -L + (i / 48) * 2 * L, x1 = -L + ((i + 1) / 48) * 2 * L;
-    for (const s of [-1, 1]) for (let j = 0; j < 7; j++) quad(hull(x0, j / 7, s), hull(x1, j / 7, s), hull(x1, (j + 1) / 7, s), hull(x0, (j + 1) / 7, s));
-    quad(hull(x0, 0, -1), hull(x1, 0, -1), hull(x1, 0, 1), hull(x0, 0, 1));
+  const f = blank(46000, { size: 1.3, alpha: 0.72, tilt: 0.42, home: 0.62, sway: 0.36, fit: 1.08, level: 0.7 }), r = seeded(12), L = 1.16, solid = [];
+  const SIDE = 0.33, DECK = 0.38, beam = (x) => 0.165 * Math.pow(Math.max(0, 1 - (x / L) ** 2), 0.62), hull = (x, t, side) => [x * (1 - 0.05 * t * t), -t * 0.125 * (1 - 0.85 * Math.abs(x / L) ** 6), side * beam(x) * Math.sqrt(1 - t ** 2.6)];
+  const quad = (shade, ...q) => { for (const k of [0, 1, 2, 0, 2, 3]) solid.push(...q[k], shade, 0); };
+  for (let i = 0; i < 64; i++) {
+    const x0 = -L * Math.cos((i / 64) * Math.PI), x1 = -L * Math.cos(((i + 1) / 64) * Math.PI);
+    for (const s of [-1, 1]) for (let j = 0; j < 6; j++) quad(SIDE, hull(x0, j / 6, s), hull(x1, j / 6, s), hull(x1, (j + 1) / 6, s), hull(x0, (j + 1) / 6, s));
+    quad(DECK, hull(x0, 0, -1), hull(x1, 0, -1), hull(x1, 0, 1), hull(x0, 0, 1));
   }
-  // Deckhouses, bridge, turrets: x, half length, half width, bottom, top
-  const parts = [[-0.1, 0.5, 0.095, 0.02, 0.1], [-0.08, 0.4, 0.078, 0.1, 0.155], [0.24, 0.1, 0.082, 0.1, 0.27], [0.25, 0.065, 0.06, 0.27, 0.34], [-0.42, 0.075, 0.06, 0.1, 0.22], [0.52, 0.07, 0.065, 0.03, 0.11], [0.7, 0.06, 0.05, 0.045, 0.1], [-0.72, 0.075, 0.065, 0.03, 0.115], [-0.89, 0.06, 0.05, 0.04, 0.1], [0.06, 0.035, 0.028, 0.15, 0.26], [-0.26, 0.035, 0.028, 0.15, 0.25]];
-  for (const [x, a, w, y0, y1] of parts) box(solid, x - a, x + a, y0, y1, -w, w);
+  // Blocks on deck, left to right: middle, half length, half width, height
+  const parts = [[-0.86, 0.14, 0.072, 0.125], [-0.62, 0.09, 0.09, 0.095], [-0.43, 0.08, 0.1, 0.07], [-0.13, 0.09, 0.115, 0.075], [0.03, 0.06, 0.115, 0.055], [0.17, 0.07, 0.115, 0.085], [0.33, 0.034, 0.034, 0.36], [0.56, 0.165, 0.1, 0.25], [0.86, 0.12, 0.07, 0.115]];
+  for (const [x, a, w, h] of parts) box(solid, x - a, x + a, 0, h, -w, w);
   f.solid = new Float32Array(solid);
-  const sizes = parts.map(([, a, w, y0, y1]) => (a + w) * (y1 - y0) + a * w), sum = sizes.reduce((p, q) => p + q);
+  const sizes = parts.map(([, a, w, h]) => (a + w) * h + a * w), sum = sizes.reduce((p, q) => p + q);
   for (let i = 0; i < f.n; i++) {
     const part = r();
-    if (part < 0.4) { const x = (r() * 2 - 1) * L, t = r(), s = r() < 0.5 ? -1 : 1, plate = Math.abs((t * 5) % 1 - 0.5) < 0.04 ? 1.4 : 1; f.set(i, ...hull(x, t, s), grey((0.24 + 0.3 * (1 - t) + r() * 0.22) * plate)); }
-    else if (part < 0.5) { const x = (r() * 2 - 1) * L; f.set(i, x, deck(x), (r() * 2 - 1) * beam(x), grey(0.2 + r() * 0.5)); }
-    else if (part < 0.54) { const x = (r() * 2 - 1) * L, s = r() < 0.5 ? -1 : 1; f.set(i, x, deck(x) + (r() < 0.5 ? 0.028 : r() < 0.3 ? r() * 0.028 : 0), s * beam(x) * 0.98, grey(0.95)); }
-    else if (part < 0.8) {
+    // A little grain. The hull itself is a plain grey surface.
+    if (part < 0.24) { const x = (r() * 2 - 1) * L; f.set(i, ...hull(x, r(), r() < 0.5 ? -1 : 1), grey(r() * 0.16)); }
+    else if (part < 0.32) { const x = (r() * 2 - 1) * L; f.set(i, x, 0, (r() * 2 - 1) * beam(x), grey(r() * 0.16)); }
+    else if (part < 0.37) f.set(i, -0.28 + (r() - 0.5) * 0.02, r() * 0.74, (r() - 0.5) * 0.02, grey(0.35 + r() * 0.25));
+    else {
       let q = r() * sum, k = 0; while (k < sizes.length - 1 && (q -= sizes[k]) > 0) k++;
-      const [x, a, w, y0, y1] = parts[k], face = r(), s = r() < 0.5 ? -1 : 1, edge = r() < 0.16, u = r() * 2 - 1;
-      if (face < 0.3) f.set(i, x + (edge ? s : u) * a, y1, (r() * 2 - 1) * w, grey(edge ? 1 : 0.4 + r() * 0.5));
-      else if (face < 0.8) f.set(i, x + (edge ? Math.sign(u) : u) * a, y0 + r() * (y1 - y0), s * w, grey(edge ? 1 : 0.25 + r() * 0.7));
-      else f.set(i, x + s * a, y0 + r() * (y1 - y0), u * w, grey(0.25 + r() * 0.6));
-    } else if (part < 0.865) { const s = r() < 0.5, h = r(), a = r() * TAU, w = 0.045; f.set(i, (s ? 0.06 : -0.26) - h * 0.02 + Math.cos(a) * w * 1.25, 0.15 + h * 0.25, Math.sin(a) * w, grey(h > 0.86 ? 0.95 : 0.35 + r() * 0.45)); }
-    else if (part < 0.905) { const fore = r() < 0.65, h = r(), x = fore ? 0.16 : -0.55, top = fore ? 0.74 : 0.4; r() < 0.86 ? f.set(i, x + (r() - 0.5) * 0.009, 0.1 + h * top, (r() - 0.5) * 0.009, grey(0.95)) : f.set(i, x, 0.1 + top * (r() < 0.5 ? 0.72 : 0.88), (r() * 2 - 1) * 0.1, grey(0.8)); }
-    else if (part < 0.93) { const [x, dir, y] = [[0.52, 1, 0.085], [0.7, 1, 0.08], [-0.72, -1, 0.085], [-0.89, -1, 0.075]][Math.floor(r() * 4)], s = r() < 0.5 ? -1 : 1; f.set(i, x + dir * (0.05 + r() * 0.16), y + (r() - 0.5) * 0.008, s * 0.022, grey(0.9)); }
-    else { const a = r() * TAU, d = 0.2 + Math.sqrt(r()) * 1.15; f.set(i, Math.cos(a) * d * 1.15, -0.2 + Math.sin(d * 34) * 0.008, Math.sin(a) * d * 0.72, [34, 38, 44]); }
+      const [x, a, w, h] = parts[k], face = r() * (((a + w) * h) + a * w), u = r() * 2 - 1, v = r() * 2 - 1, s = r() < 0.5 ? -1 : 1, tone = grey(r() < 0.45 ? 0.12 + r() * 0.2 : 0.45 + r() * 0.45);
+      if (face < a * w) f.set(i, x + u * a, h, v * w, tone);
+      else if (face < a * w + a * h) f.set(i, x + u * a, r() * h, s * w, tone);
+      else f.set(i, x + s * a, r() * h, v * w, tone);
+    }
   }
-  f.spots = [{ name: 'hull / a', at: [0.62, -0.06, 0.12] }, { name: 'mast / b', at: [0.16, 0.8, 0] }, { name: 'stern / c', at: [-0.95, 0.06, 0] }];
+  f.spots = [{ name: 'ship / a', at: [0.33, 0.36, 0], dir: 1, dy: -46 }, { name: 'inspect / b', at: [-0.72, -0.03, 0.09], dir: 1, dy: 6 }];
   return rest(f);
 }
 
