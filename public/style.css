@@ -228,3 +228,8 @@ body.glass #text { background: none; border-radius: 0; } body.glass #activity { 
 /* The ship scenes are bright, so the words over them turn white with a soft shadow */
 .stage.sea { --dim: #f3eee8; text-shadow: 0 1px 2px rgb(0 0 0 / .75), 0 0 12px rgb(0 0 0 / .55); }
 .stage.sea :not(mark), .stage.sea #readout dt, .stage.sea #subline, .stage.sea #rec { color: #fff; } .stage.sea mark { text-shadow: none; }
+
+/* The recorded opening: only the picture and its title */
+body.film { padding: 0; gap: 0; } body.film :is(.strip, #leave, #activity, .pulsebar, .k) { display: none; } body.film main { grid-template-rows: minmax(0, 1fr); } body.film .stage { border: 0; border-radius: 0; } body.film.show, body.film #stage, body.film #boot { cursor: none; }
+#cue { position: fixed; inset: 0; z-index: 10; background: #000; color: #f3eee8; display: grid; place-content: center; text-align: center; gap: 10px; font-size: 20px; cursor: pointer; } #cue[hidden] { display: none; } #cue small { color: #a39c93; font-size: 14px; } #cue.go { cursor: none; } #cue.go > * { visibility: hidden; }
+body.glass.film .stage::before { opacity: 0; transition: none; }

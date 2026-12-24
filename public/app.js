@@ -340,26 +340,37 @@ flip('sound', false); flip('cycle', false); flip('cuts', false);
 $('cuts').onclick = () => { cuts = !cuts && !still.matches; cycled = 0; stage.options.quick = cuts; flip('cuts', cuts); };
 $('cycle').onclick = () => { cycle = !cycle; cycled = 0; flip('cycle', cycle); };
 const nextForm = () => { cycled = 0; pickForm(keys[(keys.indexOf(stage.form) + 1) % keys.length]); };
-$('stage').onclick = nextForm;
+$('stage').onclick = () => film || nextForm();
 $('forms').append(...keys.map((id) => el('button', { textContent: FORMS[id][0], data: { form: id }, onclick: () => { cycled = 0; pickForm(id); } })));
 pickForm(stage.form);
-setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || cuts || document.body.classList.contains('show')) && (cycled += 0.25) >= (cuts ? 1 : 9)) nextForm(); } }, 250);
+setInterval(() => { if (state && !document.hidden) { headline(); if ((cycle || cuts || (document.body.classList.contains('show') && !film)) && (cycled += 0.25) >= (cuts ? 1 : 9)) nextForm(); } }, 250);
+
+// The opening, made for recording: a black screen, the letter, then the dots build the ship while the camera moves in.
+let film = 0;
+function cue() { film += 1; stage.film(false); document.body.classList.add('film'); $('boot').hidden = true; $('cue').hidden = false; $('cue').classList.remove('go'); show(true); pickForm('brain'); }
+function roll() {
+  document.documentElement.requestFullscreen?.().catch(() => {}); $('cue').classList.add('go'); const take = film;
+  setTimeout(() => { if (film !== take) return; boot(() => { if (film !== take) return; stage.film(true); pickForm('ship'); }); $('cue').hidden = true; }, 2000);
+}
+function cut() { film = 0; stage.film(false); document.body.classList.remove('film'); $('cue').hidden = $('boot').hidden = true; }
+$('intro').onclick = cue; $('cue').onclick = () => $('cue').classList.contains('go') || roll();
+addEventListener('keydown', (e) => { if (!film || e.repeat) return; if (e.key === ' ' && !$('cue').hidden && !$('cue').classList.contains('go')) { e.preventDefault(); roll(); } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) cue(); });
 
 // The start-up letter. It names the agents that are really connected.
-function boot() {
-  if (still.matches || sessionStorage.getItem('booted')) return;
+function boot(done) {
+  if (still.matches || (!done && (film || sessionStorage.getItem('booted')))) return done?.();
   sessionStorage.setItem('booted', '1');
-  const names = state.agents.filter((a) => a.connected).map((a) => a.name), letter = `Dear human,\n\nYou say it once.\nThe whole team remembers.\n\nReady when you are,\n${names.join(' and ')}`;
+  const names = state.agents.filter((a) => a.connected).map((a) => a.name), letter = `Dear human,\n\nYou say it once.\nThe whole team remembers.\n\nReady when you are,\n${film ? 'Overmind' : names.join(' and ')}`;
   const big = $('boot-burst'), small = $('card-burst'), card = document.querySelector('.card'), start = performance.now();
   let live = true;
-  const end = () => { live = false; $('boot').hidden = true; removeEventListener('keydown', end); };
-  $('boot').hidden = false; card.hidden = true; $('boot').onclick = end; addEventListener('keydown', end);
+  const take = film, end = () => { if (!live) return; live = false; $('boot').hidden = true; removeEventListener('keydown', end); done?.(); };
+  $('letter').textContent = ''; $('boot').hidden = false; card.hidden = true; $('boot').onclick = done ? null : end; if (!done) addEventListener('keydown', end);
   for (const c of [big, small]) { c.width = c === big ? 900 : 200; c.height = c.width; }
   $('card-name').textContent = state.project.name;
   burst(small.getContext('2d'), 100, 100, 88, 0, '#fff');
   const step = 33, total = letter.length * step;
   (function frame() {
-    if (!live) return;
+    if (!live || film !== take) return;
     const t = performance.now() - start, g = big.getContext('2d');
     if (t > total + 1700) return end();
     if (t > total + 750) card.hidden = false;
@@ -440,7 +451,7 @@ $('add-project').onclick = () => $('project-dialog').showModal();
 $('project-cancel').onclick = () => $('project-dialog').close();
 $('project-form').onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target); if (await post('/api/project/add', { path: f.get('path'), name: f.get('name') })) { e.target.reset(); $('project-dialog').close(); } else $('project-dialog').close(); };
 
-const show = (on) => { document.body.classList.toggle('show', on); $('leave').hidden = !on; if (!on && document.fullscreenElement) document.exitFullscreen(); };
+function show(on) { if (!on && film) cut(); document.body.classList.toggle('show', on); $('leave').hidden = !on; if (!on && document.fullscreenElement) document.exitFullscreen(); }
 $('show').onclick = () => { const on = !document.body.classList.contains('show'); show(on); if (on) document.documentElement.requestFullscreen?.().catch(() => {}); };
 $('leave').onclick = () => show(false);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) show(false); });
@@ -451,7 +462,7 @@ let lost;
 events.onmessage = (e) => {
   clearTimeout(lost);
   const d = JSON.parse(e.data);
-  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) boot(); } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
+  if (d.type === 'state') { const first = !state; state = d.state; render(); if (first) { if (location.hash === '#intro') cue(); else boot(); } } else if (state && d.type === 'delta') showDelta(d); else if (d.type === 'pulse') { stage.pulse(d); if (sound) { beep(d.kind === 'board' ? 990 : 520); if (d.agentId === 'duet') say('New task from Duet.'); } } else if (d.type === 'system') { diagrams.system(d.system); stage.cpu(d.system.cpu); }
 };
 events.onerror = () => { clearTimeout(lost); lost = setTimeout(() => toast('Lost touch with the app. Open Start Overmind again.'), 3000); };
 setInterval(() => state && render(), 60_000);
