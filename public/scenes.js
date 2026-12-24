@@ -126,53 +126,6 @@ export function flock(step) {
   }]));
 }
 
-export function diamonds() {
-  const parts = [], levels = [0.78, 0.27, -0.24, -0.75], G = 40;
-  for (const [n, y] of levels.entries()) {
-    parts.push([10, (r) => { const gx = Math.floor(r() * (G + 1)) / G * 2 - 1, gz = Math.floor(r() * (G + 1)) / G * 2 - 1, d = Math.max(Math.abs(gx), Math.abs(gz)), v = 0.3 + 0.7 * Math.sin(d * 9 - n * 1.7) ** 2; return [gx * 0.72 + gauss(r) * 0.006, y + gauss(r) * 0.004, gz * 0.72 + gauss(r) * 0.006, dim(ramp(['#ffe3c4', '#ff9a56', '#d9572f', '#7a2a18'], d * 0.8 + (r() - 0.5) * 0.2), v)]; }]);
-    for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) parts.push(line([a[0] * 0.75, y, a[1] * 0.75], [b[0] * 0.75, y, b[1] * 0.75], '#ffb27a', 0.006, 0.7));
-    if (n < 3) for (let k = 0; k < 26; k++) { const x = Math.sin(k * 12.9) * 0.68, z = Math.sin(k * 78.2) * 0.68; parts.push(line([x, y, z], [x, levels[n + 1], z], (t) => dim('#ff8a4a', 0.7 - t * 0.45), 0.003, 0.35)); }
-  }
-  parts.push(ball([0, 1.02, 0], 0.04, '#ffffff', 0.4), line([0, 1.02, 0], [0, -0.75, 0], '#ffd9b8', 0.006, 1));
-  return compose(120000, { size: 1.25, alpha: 0.8, tilt: 0.38, home: 0.785, sway: 0.4, level: 0.5, kind: 2, fit: 0.9, facts: [['layers', 4]], notes: levels.map((y, i) => ({ t: `layer ${i + 1}/4`, at: [0.75, y, i % 2 ? 0.75 : -0.75] })) }, 51, parts);
-}
-
-export function cubes() {
-  const r0 = seeded(52), solid = [], parts = [], h = 0.098, step = 0.212;
-  const quad = (v, ...q) => { for (const k of [0, 1, 2, 0, 2, 3]) solid.push(...q[k], v, 0); }; let count = 0;
-  for (let gx = -3; gx <= 3; gx++) for (let gy = -2; gy <= 2; gy++) for (let gz = -3; gz <= 3; gz++) {
-    if (Math.abs(gx) * 0.8 + Math.abs(gy) * 1.05 + Math.abs(gz) * 0.8 > 3.1 + r0() * 1.5) continue;
-    const c = [gx * step, gy * step, gz * step], x0 = c[0] - h, x1 = c[0] + h, y0 = c[1] - h, y1 = c[1] + h, z0 = c[2] - h, z1 = c[2] + h, v = 0.8 + r0() * 0.2; count++;
-    quad(v, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]); quad(v * 0.68, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); quad(v * 0.44, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]); quad(v * 0.44, [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]); quad(v * 0.3, [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]);
-    for (const [a, b] of [[[x0, y1, z1], [x1, y1, z1]], [[x1, y1, z0], [x1, y1, z1]], [[x0, y1, z0], [x1, y1, z0]], [[x0, y1, z0], [x0, y1, z1]], [[x1, y0, z1], [x1, y1, z1]], [[x0, y0, z1], [x0, y1, z1]]]) parts.push(line(a, b, '#8a5038', 0.001));
-  }
-  const f = compose(70000, { size: 1.2, alpha: 0.9, tilt: 0.55, home: 0.7, sway: 0.5, level: 0.7, fit: 1.12, tint: [0.96, 0.6, 0.42], facts: [['blocks', count]], notes: [{ t: 'block / a', at: [0.21, 0.52, 0.2] }, { t: 'block / b', at: [-0.5, 0.1, 0.4] }] }, 52, parts);
-  f.solid = new Float32Array(solid); return f;
-}
-
-export function tesseract() {
-  const parts = [], corners = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]), size = (s) => corners.map((c) => c.map((v) => v * s)), outer = size(0.72), inner = size(0.36);
-  const edges = corners.flatMap((_, i) => [1, 2, 4].filter((b) => !(i & b)).map((b) => [i, i | b]));
-  for (const [a, b] of edges) parts.push(line(outer[a], outer[b], (t, r) => dim('#ff9a3d', 0.6 + r() * 0.6), 0.01, 2), line(inner[a], inner[b], '#ffffff', 0.007, 2.2));
-  corners.forEach((_, i) => { parts.push(line(outer[i], inner[i], (t) => mix('#ff9a3d', '#b9a9ff', t), 0.006, 1.6), ball(outer[i], 0.03, '#ffe2c0', 0.35), ball(inner[i], 0.025, '#ffffff', 0.35)); });
-  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const p = -0.27 + a * 0.18, q = -0.27 + b * 0.18; for (const [s, e] of [[[p, q, -0.27], [p, q, 0.27]], [[p, -0.27, q], [p, 0.27, q]], [[-0.27, p, q], [0.27, p, q]]]) parts.push(line(s, e, mix('#6a5cff', '#c9c4ff', b / 3), 0.003, 0.8)); }
-  return compose(75000, { size: 1.25, alpha: 0.85, tilt: 0.3, fit: 1.12, level: 0.3, facts: [['corners', 16], ['edges', 32]], notes: [{ t: 'outer cell', at: outer[7] }, { t: 'inner cell', at: inner[0] }] }, 53, parts);
-}
-
-export function arcs() {
-  const parts = [], base = -0.62, at = (i) => -1.7 + i * 0.2, tones = ['#5a1f1a', '#a8342a', '#ff5a3c', '#ff9a56', '#ffe0b8', '#ffffff'];
-  for (let i = 0; i < 18; i++) for (let j = i + 2; j < 18; j += 1 + ((i + j) % 3)) { const c = (at(i) + at(j)) / 2, w = (at(j) - at(i)) / 2, tall = Math.min(1.5, w * 1.05), tone = ramp(tones, (j - i) / 15); if ((i * 7 + j * 3) % 4 === 0) continue; parts.push([w * 1.6, (r) => { const a = r() * Math.PI; return [c + Math.cos(a) * w + (r() - 0.5) * 0.004, base + Math.sin(a) * tall + (r() - 0.5) * 0.004, ((i + j) % 5 - 2) * 0.06, dim(tone, 0.55 + r() * 0.6)]; }]); }
-  for (let i = 0; i < 18; i++) parts.push(line([at(i), base, 0], [at(i), base - 0.05 - 0.22 * Math.abs(Math.sin(i * 2.3)), 0], '#ffb27a', 0.02, 4), ball([at(i), base, 0], 0.016, '#ffffff', 0.12));
-  parts.push(line([-2, base, 0], [2, base, 0], '#8a4a38', 0.004, 1.2));
-  return compose(80000, { size: 1.25, alpha: 0.85, tilt: 0.05, sway: 0.2, level: 1, kind: 2, facts: [['stops', 18]] }, 54, parts);
-}
-
-export function fan() {
-  return compose(26000, { size: 1.7, alpha: 0.6, tilt: 0.08, sway: 0.22, level: 0.8, kind: 4, fit: 1.08, facts: [['rows', 74], ['columns', 120]] }, 55, [[1, (r) => {
-    const u = Math.floor(Math.sqrt(r()) * 120) / 120, v = Math.floor(r() * 74) / 73, lift = u ** 1.7; return [-1.45 + u * 3 + (r() - 0.5) * 0.004, -0.95 + lift * (0.42 + v * 1.6) + (r() - 0.5) * 0.004, (v - 0.5) * u * 0.9, dim(ramp(['#4a3fe0', '#8f80ff', '#f4f1ff', '#ffe0a8', '#ff9a3d', '#e0572f'], v), 0.35 + 0.65 * Math.abs(Math.sin(u * 26 + v * 9)))];
-  }]]);
-}
-
 export function ribbon() {
   return compose(170000, { size: 1.35, alpha: 0.75, tilt: 0.02, sway: 0.14, level: 1, kind: 4, fit: 1.1, facts: [['bands', 5]] }, 56, [[1, (r) => {
     const s = r() ** 0.8, w = r(), loose = w > 0.8 ? gauss(r) * 0.16 * s : 0, end = -0.05 + w * 1.05 + loose; return [-1.9 + (end + 1.9) * (1 - (1 - s) ** 2.7), -0.86 + 2.05 * s ** 3 + w * 0.05 * (1 - s), (w - 0.5) * 0.25, dim(ramp(['#7a3a12', '#ff9a2e', '#ffc65a', '#ff7d4a', '#f7efe6', '#8f80ff', '#5a4dff'], w), 0.35 + 0.7 * r() * (0.6 + 0.4 * Math.sin(w * 90)))];
@@ -222,15 +175,6 @@ export function wave() {
   return compose(170000, { size: 1.5, alpha: 0.95, tilt: 0, sway: 0.08, level: 1, kind: 4, fit: 1.05, flip: true, facts: [['bands', 4]], notes: [{ t: 'gate / a', at: [mid(0.5) + 0.3, 0.5, 0] }, { t: 'gate / b', at: [mid(-0.2) + 0.12, -0.2, 0] }] }, 61, [
     [0.62, (r) => { const y = (r() * 2 - 1) * 1.12, u = r(), shade = Math.abs(Math.sin(u * Math.PI * 4)) ** 0.7 * (0.55 + 0.45 * Math.sin(y * 5 + u * 9)); return [mid(y) + u * 0.62 * (1 - Math.max(0, -y) * 0.45), y, 0, grey(Math.min(1, 0.05 + shade * (0.55 + r() * 0.55)))]; }],
     [0.5, (r) => { const y = (r() * 2 - 1) * 1.12, d = r() ** 1.4 * 2.7; return [mid(y) - 0.03 - d, y, 0, grey(r() < 0.45 ? 0.95 : 0.3 * r())]; }]]);
-}
-
-export function mobius() {
-  const f = blank(130000, { size: 1.05, alpha: 0.6, tilt: 0.75, fit: 1.22, level: 0.2, facts: [['sides', 1], ['edges', 1]] }), r = seeded(62);
-  for (let i = 0; i < f.n; i++) {
-    const cross = i % 5 === 0, u = cross ? Math.floor(r() * 150) / 150 * TAU : r() * TAU, v = cross ? r() * 2 - 1 : Math.floor(r() * 40) / 19.5 - 1, R = 0.74 * (1 + 0.13 * Math.cos(3 * u)), w = 0.36 * v, e = R + w * Math.cos(u * 1.5);
-    f.set(i, Math.cos(u) * e, w * Math.sin(u * 1.5) + 0.07 * Math.sin(3 * u), Math.sin(u) * e, dim(ramp(['#1f6f86', '#3fd0c0', '#d6fff4', '#3fd0c0', '#4a7dff'], (v + 1) / 2), cross ? 0.45 : 0.55 + r() * 0.5));
-  }
-  return f;
 }
 
 export function earth() {

@@ -1,4 +1,4 @@
-// The shapes the dots can take. Network, city, ring, files and calendar are built from the app's records; the rest are for looks.
+// The shapes the dots can take. Network, city and ring are built from the app's records; the rest are for looks.
 import { DENSE, MAX as N } from '/points.js';
 import { MAT, SEA, SUN, VOYAGE, shipMesh } from '/sea.js';
 
@@ -9,15 +9,12 @@ export const TAU = Math.PI * 2;
 export const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // Button, headline, and the color the screen takes on
 export const FORMS = {
-  brain: ['Brain', 'SECOND BRAIN', '#e07b57'], sphere: ['Sphere', 'SHAPE OF A THOUGHT', '#9a8cff'], spark: ['Spark', 'FIRST SPARK', '#f08a5a'], city: ['City', 'NEON CITY', '#ff4fa8'],
-  swarm: ['Swarm', 'AGENT SWARM', '#ff4f78'], wheel: ['Code', 'CODE WHEEL', '#46e07a'], curtain: ['Threads', 'THREAD CURTAIN', '#45d6c8'], galaxy: ['Galaxy', 'SPIRAL MIND', '#f0a070'],
-  bubbles: ['Bubbles', 'AGENT WORLDS', '#8fe59a'], pillars: ['Pillars', 'LIGHT PILLARS', '#ff5fae'], helix: ['DNA', 'DOUBLE HELIX', '#ffa04a'], ship: ['Ship', 'STORM SAILING', '#8fc4c0'],
-  flock: ['Flock', 'FISH TO BIRDS', '#aebcff'], warp: ['Warp', 'LIGHT SPEED', '#a99cff'], cubes: ['Blocks', 'BLOCK CLUSTER', '#f0916a'], field: ['Field', 'ORBITAL FIELD', '#e58cff'],
-  wires: ['Wires', 'WIRED TOGETHER', '#5fe0b8'], tree: ['Tree', 'LIGHT TREE', '#c8f06a'], ring: ['Words', 'WORD RING', '#ff8f7d'], layers: ['Network', 'SHARED CONTEXT', '#e0a184'],
-  attractor: ['Orbit', 'CHAOTIC REASONING', '#e8906a'], diamonds: ['Layers', 'STACKED LIGHT', '#ff9050'], tesseract: ['4D cube', 'TESSERACT', '#ffa04a'], wave: ['Wave', 'CONFIDENCE WAVE', '#ffffff'],
-  gold: ['Garden', 'GOLDEN GARDEN', '#f5c451'], mobius: ['Twist', 'ONE-SIDED RING', '#4fd8c8'], arcs: ['Arcs', 'JUMP MAP', '#ff7a55'], ribbon: ['Ribbon', 'RISING RIBBON', '#ffab45'],
-  fan: ['Fan', 'DOT FAN', '#ffbf6a'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], hole: ['Black hole', 'EVENT HORIZON', '#ffb468'], knot: ['Knot', 'TREFOIL MANIFOLD', '#9a8cff'],
-  clusters: ['Files', 'FILE CLUSTERS', '#f4b65a'], calendar: ['Days', 'TOKEN CALENDAR', '#ff8f63'], duet: ['Duet', 'DUET LINK', '#5fe3d0'],
+  brain: ['Brain', 'SECOND BRAIN', '#e07b57'], city: ['City', 'NEON CITY', '#ff4fa8'], swarm: ['Swarm', 'AGENT SWARM', '#ff4f78'], wheel: ['Code', 'CODE WHEEL', '#46e07a'],
+  curtain: ['Threads', 'THREAD CURTAIN', '#45d6c8'], galaxy: ['Galaxy', 'SPIRAL MIND', '#f0a070'], bubbles: ['Bubbles', 'AGENT WORLDS', '#8fe59a'], pillars: ['Pillars', 'LIGHT PILLARS', '#ff5fae'],
+  helix: ['DNA', 'DOUBLE HELIX', '#ffa04a'], ship: ['Ship', 'STORM SAILING', '#8fc4c0'], flock: ['Flock', 'FISH TO BIRDS', '#aebcff'], warp: ['Warp', 'LIGHT SPEED', '#a99cff'],
+  field: ['Field', 'ORBITAL FIELD', '#e58cff'], wires: ['Wires', 'WIRED TOGETHER', '#5fe0b8'], tree: ['Tree', 'LIGHT TREE', '#c8f06a'], ring: ['Words', 'WORD RING', '#ff8f7d'],
+  layers: ['Network', 'SHARED CONTEXT', '#e0a184'], attractor: ['Orbit', 'CHAOTIC REASONING', '#e8906a'], wave: ['Wave', 'CONFIDENCE WAVE', '#ffffff'], gold: ['Garden', 'GOLDEN GARDEN', '#f5c451'],
+  ribbon: ['Ribbon', 'RISING RIBBON', '#ffab45'], earth: ['Earth', 'EARTH RISE', '#6fb0ff'], hole: ['Hole', 'EVENT HORIZON', '#ffb468'], duet: ['Duet', 'DUET LINK', '#5fe3d0'],
 };
 /** The current scene's color, shared by the picture and the panels. */
 export const theme = { accent: CORAL, light: '#d9d4cb' };
@@ -32,16 +29,6 @@ export const grey = (v) => [v * 255, v * 252, v * 246];
 let dense = false;
 export const densely = (fn) => { dense = true; try { return fn(); } finally { dense = false; } };
 export const blank = (count, more) => { const n = dense ? DENSE : count, extra = count / n; if (dense) more = { ...more, size: Math.max(1, (more.size ?? 1.7) * 0.85), alpha: (more.alpha ?? 1) * extra ** 0.28 }; const f = { p: new Float32Array(n * 3), c: new Uint8Array(n * 3).fill(240), n, size: 1.7, fit: 1, alpha: 1, tilt: 0.16, ...more }; f.set = (i, x, y, z, color) => { const j = i * 3; f.p[j] = x; f.p[j + 1] = y; f.p[j + 2] = z; if (color) { const c = typeof color === 'string' ? rgb(color) : color; f.c[j] = c[0]; f.c[j + 1] = c[1]; f.c[j + 2] = c[2]; } }; return f; };
-const folderOf = (p) => p.split('/').slice(0, -1).join('/');
-
-export function sphere() {
-  const f = blank(5200, { fit: 0.93, size: 1.8 }), r = seeded(4);
-  for (let i = 0; i < f.n; i++) {
-    const n = i % f.n, y = 1 - (2 * (n + 0.5)) / f.n, k = Math.sqrt(1 - y * y), a = n * 2.39996 + r() * 0.1;
-    f.set(i, Math.cos(a) * k, y, Math.sin(a) * k, y > 0.25 ? mix('#f4f1ec', '#5b4bff', (y - 0.25) / 0.6 > 1 ? 1 : (y - 0.25) / 0.6) : y < -0.4 ? mix('#f4f1ec', CORAL, Math.min(1, (-0.4 - y) / 0.4)) : '#f4f1ec');
-  }
-  return f;
-}
 
 export function brain(items) {
   const f = blank(17000, { size: 1.35, alpha: 0.95 }), r = seeded(9);
@@ -71,15 +58,6 @@ export function brain(items) {
     const at = ((n * 431 + 77) % 9000) * 3, x = f.p[at], y = f.p[at + 1], z = f.p[at + 2], color = rgb(item.status === 'done' ? '#ffe0b8' : STATUS[item.status]);
     for (let i = 0; i < f.n; i++) { const j = i * 3; if ((f.p[j] - x) ** 2 + (f.p[j + 1] - y) ** 2 + (f.p[j + 2] - z) ** 2 < 0.03) f.c.set(color, j); }
   });
-  return f;
-}
-
-export function spark(rays) {
-  const f = blank(46000, { size: 1.5, fit: 1.02, tilt: 0.08, sway: 0.7 }), r = seeded(31);
-  for (let i = 0; i < f.n; i++) {
-    const [a, l] = rays[i % rays.length], t = Math.pow(r(), 0.72), dust = r() < 0.14, w = (dust ? 0.17 : 0.075) * Math.sqrt(r()), b = r() * TAU, d = t * l * (dust ? 1.12 : 1), side = Math.cos(b) * w;
-    f.set(i, Math.cos(a) * d - Math.sin(a) * side, -Math.sin(a) * d - Math.cos(a) * side, Math.sin(b) * w * 1.6, dust ? mix('#7a3d28', '#f5c451', r() * 0.6) : mix('#ffe9d6', CORAL, Math.min(1, t * 1.25 + r() * 0.2)));
-  }
   return f;
 }
 
@@ -233,43 +211,6 @@ export function attractor() {
   const f = blank(24000, { size: 1, sway: 0.42, fit: 0.86, alpha: 0.42 }), tones = ['#cfc8bf', '#8a7dff', '#e08f64', '#a39c93', '#f0b090'], r = seeded(3);
   for (let i = 0; i < f.n; i++) { const n = r() * (lorenz.length - 2), a = Math.floor(n), t = n - a, p = lorenzAt(lorenz[a].map((v, k) => v + (lorenz[a + 1][k] - v) * t)); f.set(i, ...p, tones[Math.floor(a / 200) % 5]); }
   f.lines = Array.from({ length: 30 }, (_, n) => ({ color: tones[n % 5], alpha: 0.5, pts: lorenz.slice(n * 200, n * 200 + 201).map(lorenzAt) }));
-  return f;
-}
-
-export function knot() {
-  const strands = 44, f = blank(60000, { fit: 0.86, size: 1, alpha: 0.5 }), r = seeded(6);
-  const at = (t) => [(Math.sin(t) + 2 * Math.sin(2 * t)) / 3, (Math.cos(t) - 2 * Math.cos(2 * t)) / 3, -Math.sin(3 * t) / 2.6];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((n) => n / l); };
-  f.strands = strands;
-  for (let i = 0; i < f.n; i++) {
-    const s = i % strands, t = r() * TAU, a = (s / strands) * TAU + t * 2, p = at(t), q = at(t + 0.01), dir = unit(q.map((n, k) => n - p[k])), n1 = unit(cross(dir, [0, 0, 1])), n2 = cross(dir, n1), w = (s % (strands / 2)) / (strands / 2);
-    f.set(i, ...p.map((n, k) => n + (n1[k] * Math.cos(a) + n2[k] * Math.sin(a)) * 0.25), s < strands / 2 ? mix('#6a5cff', '#f4f1ec', w) : mix('#f4f1ec', '#e8794f', w));
-  }
-  f.marks = [0, 1, 2].map((k) => at((k * TAU) / 3 + 0.55));
-  return f;
-}
-
-// One cluster for every file. Files an agent changed sit in the middle in coral.
-export function clusters(files, touched) {
-  const list = files.slice(0, 160).sort((a, b) => touched.has(b) - touched.has(a)), n = Math.max(1, list.length), f = blank(Math.min(60000, Math.max(9000, n * 1100)), { fit: 0.88, flat: true, size: 1.3, alpha: 0.9, tilt: 0 }), r = seeded(21);
-  const folders = [...new Set(list.map(folderOf))], warm = ['#f4b65a', '#f4f1ec', '#e9dc7a', '#a39c93', '#f07f50', '#8f80ff', '#c9beb0'], space = 1.02 / Math.sqrt(n + 0.6);
-  f.spots = []; f.folders = list.length ? folders.length : 0;
-  for (let i = 0; i < f.n; i++) {
-    const k = i % n, a = k * 2.39996, d = Math.sqrt(k + 0.3) * space, mine = touched.has(list[k]), u = r() * 2 - 1, b = r() * TAU, s = space * (mine ? 0.9 : 0.74) * Math.sqrt(1 - u * u) * Math.pow(r(), 0.3), x = Math.cos(a) * d, y = Math.sin(a) * d;
-    f.set(i, x + Math.cos(b) * s, y + Math.sin(b) * s, u * space * 0.7, !list.length ? '#3a3632' : mix(mine ? CORAL : warm[folders.indexOf(folderOf(list[k])) % warm.length], '#ffffff', r() * 0.3));
-    if (i < n && list.length) f.spots[k] = { name: list[k], at: [x, y, 0], mine };
-  }
-  return f;
-}
-
-// This year, a quarter on each row. A day lights up when tokens were used in this app.
-export function calendar(days) {
-  const f = blank(26000, { fit: 0.76, flat: true, size: 1.2, alpha: 0.9, tilt: 0 }), year = new Date().getFullYear(), first = new Date(year, 0, 1), length = Math.round((new Date(year + 1, 0, 1) - first) / 864e5), now = dayKey(new Date()), r = seeded(5);
-  const sums = Array.from({ length }, (_, i) => Object.values(days[dayKey(new Date(year, 0, 1 + i))] ?? {}).reduce((t, u) => t + u.input + u.output + u.cacheRead + u.cacheWrite, 0)), top = Math.max(...sums, 1);
-  f.labels = []; f.boxes = [0, 1, 2, 3].map((q) => 0.98 - q * 0.52); f.active = sums.filter(Boolean).length; f.total = sums.reduce((a, b) => a + b, 0);
-  const place = Array.from({ length }, (_, d) => { const date = new Date(year, 0, 1 + d), q = Math.floor(date.getMonth() / 3), start = new Date(year, q * 3, 1), n = Math.round((date - start) / 864e5) + ((start.getDay() + 6) % 7); return { date, q, key: dayKey(date), x: -1.12 + (Math.floor(n / 7) + 0.5) * (2.24 / 14), y: f.boxes[q] - 0.07 - (n % 7) * 0.05 }; });
-  for (const { date, q, key, x, y } of place) { if (date.getDate() === 1) f.labels.push({ text: date.toLocaleDateString('en-US', { month: 'short' }), at: [x - 0.03, f.boxes[q] + 0.03, 0] }); if (key === now) f.today = [x, y, 0]; }
-  for (let i = 0; i < f.n; i++) { const d = i % length, { x, y, key } = place[d], today = key === now, w = today || sums[d] ? 0.058 : 0.04, h = today || sums[d] ? 0.019 : 0.012; f.set(i, x + (r() * 2 - 1) * w, y + (r() * 2 - 1) * h, 0, today ? '#ffffff' : sums[d] ? mix('#b98b6c', '#ff8f63', sums[d] / top) : grey(0.16 + r() * 0.14)); }
   return f;
 }
 

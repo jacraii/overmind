@@ -9,6 +9,6 @@ The current look follows four TikTok videos the owner picked, watched frame by f
 | [wakemorrow, title edit](https://www.tiktok.com/@wakemorrow/video/7704587152562179342) | The solid coral title card with serif lettering |
 | [mindcorpus](https://www.tiktok.com/@ttttuay/video/7708209726537895198) | The app layout: pure black, hairlines, slim sidebar, grid of view buttons, right-hand detail panel, file clusters, calendar |
 
-Many dashboards like these show made-up numbers. This one doesn't. The brain, sphere, orbit and knot are decoration, and their readouts describe the drawing itself. Everything else is the app's own records or this computer.
+Many dashboards like these show made-up numbers. This one doesn't. The brain and orbit are decoration, and their readouts describe the drawing itself. Everything else is the app's own records or this computer.
 
 This is a personal project. It isn't made or endorsed by Anthropic.

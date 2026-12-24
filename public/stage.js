@@ -39,22 +39,22 @@ export function burst(g, cx, cy, r, turn, face = CORAL) {
 }
 
 // Scenes with small round side views, and scenes that fill the corner the starburst sits in
-const SCOPED = new Set(['brain', 'galaxy', 'helix', 'bubbles', 'cubes', 'tesseract', 'mobius', 'swarm', 'diamonds', 'knot', 'field', 'gold']), NO_BURST = new Set(['logo', 'layers', 'ship', 'city', 'wires', 'curtain', 'wave', 'pillars', 'earth', 'flock', 'duet']);
+const SCOPED = new Set(['brain', 'galaxy', 'helix', 'bubbles', 'swarm', 'field', 'gold']), NO_BURST = new Set(['logo', 'layers', 'ship', 'city', 'wires', 'curtain', 'wave', 'pillars', 'earth', 'flock', 'duet']);
 
 export function createStage(canvas, under) {
   const view = fit(canvas, () => { cache = null; if (form?.wide) rebuild(name, false); if (still.matches) draw(0); });
   const { g } = view, options = { labels: true, spin: true, dots: true };
-  let state = null, files = [], cpu = 0, name = 'brain', form = F.sphere(), prev = form, morph = 1, turn = 0.35, clock = 0, heat = 0, head = 0, last = 0, fps = 0, cache = null, tags = [], sparks = [], margin = 0, dots = createPoints(under);
+  let state = null, files = [], cpu = 0, name = 'brain', form = F.brain([]), prev = form, morph = 1, turn = 0.35, clock = 0, heat = 0, head = 0, last = 0, fps = 0, cache = null, tags = [], sparks = [], margin = 0, dots = createPoints(under);
   const sig = {};
 
   // Shapes that never change are kept, so switching back to them is instant.
   const once = {}, keep = (id, fn) => () => (once[id] ??= fn());
-  const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, diamonds: X.diamonds, cubes: X.cubes, tesseract: X.tesseract, arcs: X.arcs, fan: X.fan, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, mobius: X.mobius, earth: X.earth, hole: X.hole, logo: () => X.logo(RAYS) };
+  const scenes = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, bubbles: X.bubbles, curtain: X.curtain, ribbon: X.ribbon, tree: X.lightTree, gold: X.goldTree, pillars: X.pillars, wave: X.wave, earth: X.earth, hole: X.hole, logo: () => X.logo(RAYS) };
   let step = 0, held = 0, filming = false, shot = 0, reel = null, zoom = 1, pace = {}, blast = null; const smoother = (t) => { const n = Math.min(1, t); return n * n * (3 - 2 * n); };
   const make = {
     ...Object.fromEntries(Object.entries(scenes).map(([id, fn]) => [id, keep(id, fn)])), swarm: () => X.swarm(state), duet: () => X.duet(state.duet?.tasks ?? []), wires: () => X.wires(state, files), flock: () => (once[`flock${step}`] ??= X.flock(step)),
-    brain: () => F.brain(state?.project.board.items ?? []), sphere: keep('sphere', F.sphere), spark: keep('spark', () => F.spark(RAYS)), ship: keep('ship', () => F.voyage()), field: keep('field', F.field), attractor: keep('attractor', F.attractor), knot: keep('knot', F.knot),
-    city: () => F.city(files, touched()), ring: () => F.ring(state, files), clusters: () => F.clusters(files, touched()), calendar: () => F.calendar(state?.usage.days ?? {}), layers: () => F.layers(state, files),
+    brain: () => F.brain(state?.project.board.items ?? []), ship: keep('ship', () => F.voyage()), field: keep('field', F.field), attractor: keep('attractor', F.attractor),
+    city: () => F.city(files, touched()), ring: () => F.ring(state, files), layers: () => F.layers(state, files),
   };
   const touched = () => new Set(Object.values(state?.project.rooms ?? {}).flat().flatMap((m) => m.files ?? []).map((p) => p.replaceAll('\\', '/')));
 
@@ -94,11 +94,6 @@ export function createStage(canvas, under) {
       line.pts.forEach((p, i) => { const q = at(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke();
     }
     if (form.links) network(cx, cy, S, ease);
-    if (form.boxes) {
-      g.strokeStyle = '#3a3632'; g.lineWidth = 1; g.globalAlpha = ease;
-      for (const y of form.boxes) { const a = at([-1.14, y, 0]), b = at([1.14, y - 0.42, 0]); g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
-      for (const l of form.labels) { const q = at(l.at); label(l.text, q[0], q[1], '#8f8981'); }
-    }
 
     if (name === 'attractor') comet(at, ease, dt);
     if (!(filming && pace.clean) && SCOPED.has(name) && W > 620 && H > 420) scopes(W, H, ease); else margin = 0;
@@ -107,12 +102,9 @@ export function createStage(canvas, under) {
     const clean = filming && pace.clean; if (name !== 'logo' && !clean) ruler(W, H);
     if (options.labels && !filming && ease > 0.6) {
       form.notes?.forEach((q, i) => { const b = at(q.at); note(q.t, b[0], b[1], i % 2 ? -1 : 1); });
-      if (name === 'knot') form.marks.forEach((m, i) => { const q = at(m); note(`crossing ${i + 1}/3`, q[0], q[1], i % 2 ? -1 : 1); });
-      if (name === 'clusters') form.spots.slice(0, 40).filter((q, i) => q?.mine || i % 13 === 4).slice(0, 5).forEach((q, i) => { const b = at(q.at); note(q.name.split('/').at(-1), b[0], b[1], i % 2 ? -1 : 1); });
       if (name === 'city' && form.spots.length) { const tall = [...form.spots].sort((a, b) => b.mine - a.mine || !!b.name - !!a.name || b.h - a.h); [tall[0], tall[3], tall[7]].filter(Boolean).forEach((q, i) => card(`city / ${q.name ? q.name.split('/').at(-1) : 'abc'[i]}`, at(q.at), [1, -1, 1][i], [-40, -14, 12][i])); }
       if (name === 'ship') form.spots.forEach((q) => card(q.name, at(F.rock(q.at, clock % 6000, form.boat[3])), q.dir, q.dy));
-      if (name === 'calendar' && form.today) { const q = at(form.today); note('today', q[0], q[1], -1); }
-      if (name === 'brain' || name === 'sphere') callouts(W, H, spot, ease);
+      if (name === 'brain') callouts(W, H, spot, ease);
     }
     if (!clean && H > 330 && W > 420 && !NO_BURST.has(name)) burst(g, 62, H - 164, Math.min(46, H * 0.085), clock * 0.9);
 
@@ -264,11 +256,11 @@ export function createStage(canvas, under) {
     async prepare(ids, wanted) { const all = {}; for (const id of ids) { await new Promise((r) => setTimeout(r, 30)); if (!wanted()) return false; if (id === 'ship') { make.ship(); dots?.warm(); } else all[id] = FINE[id] ? F.densely(FINE[id]) : ((f) => ({ ...f, alpha: f.alpha * 1.6 }))(make[id]()); } await document.fonts.ready; all.logo = F.densely(FINE.logo); reel = all; return true; },
     refresh: () => still.matches && draw(0),
     cpu(v) { cpu = v; },
-    files(list) { files = list; if (['clusters', 'layers', 'city', 'ring', 'wires'].includes(name)) rebuild(name, !form.wide); },
+    files(list) { files = list; if (['layers', 'city', 'ring', 'wires'].includes(name)) rebuild(name, !form.wide); },
     update(next, latest) {
       const first = !state; state = next;
       tags = latest;
-      const { project, usage, agents } = state, now = { brain: project.board.items, calendar: usage.days, clusters: [...touched()], city: [...touched()], swarm: agents.map((a) => [a.name, a.status]), duet: state.duet?.tasks.map((t) => [t.title, t.status]) ?? [], wires: [project.board.items, agents.map((a) => a.name)], ring: [project.board, project.activity.length], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
+      const { project, agents } = state, now = { brain: project.board.items, city: [...touched()], swarm: agents.map((a) => [a.name, a.status]), duet: state.duet?.tasks.map((t) => [t.title, t.status]) ?? [], wires: [project.board.items, agents.map((a) => a.name)], ring: [project.board, project.activity.length], layers: [project.board, agents.map((a) => a.status)] }[name], key = JSON.stringify(now ?? '');
       if (first || (now && sig[name] !== key)) rebuild(name, false);
       sig[name] = key;
       if (still.matches) draw(0);
@@ -278,14 +270,11 @@ export function createStage(canvas, under) {
       const total = () => (options.dots && form.scene ? grainCount(form.scene, view) : form.n).toLocaleString('en-US');
       const heading = () => `${Math.round((((turn % TAU) + TAU) % TAU / TAU) * 360)}°`, n = (v) => v.toFixed(2), rows = {
         attractor: () => { const [x, y, z] = lorenz[Math.floor(head)]; return [['x', n(x)], ['y', n(y)], ['z', n(z)], ['lyapunov', '0.906']]; },
-        knot: () => [['crossings', 3], ['genus', 1], ['strands', form.strands], ['turn', `${Math.round(((turn % TAU) / TAU) * 360)}°`]],
         layers: () => [['inputs', form.inputs?.length ?? 0], ['links', count(form.links ?? 0)], ['agents', state.agents.length], ['ready', state.agents.filter((a) => a.connected).length]],
-        clusters: () => [['files', files.length], ['folders', files.length ? form.folders ?? 0 : 0], ['changed', touched().size], ['points', form.n.toLocaleString('en-US')]],
         city: () => [['file towers', form.towers ?? 0], ['turn', heading()], ['changed', touched().size], ['points', form.n.toLocaleString('en-US')]],
         ship: () => [['points', total()], ['heading', heading()], ['pitch', `${Math.round(form.tilt * 57.3)}°`], ['morph', `${Math.round(morph * 100)}%`]],
         field: () => [['strands', form.strands], ['points', form.n.toLocaleString('en-US')], ['turn', heading()], ['morph', `${Math.round(morph * 100)}%`]],
         ring: () => [['words', form.wordCount ?? 0], ['files', files.length], ['board', state.project.board.items.length], ['turn', heading()]],
-        calendar: () => [['year', new Date().getFullYear()], ['active days', form.active ?? 0], ['tokens', count(form.total ?? 0)], ['points', form.n.toLocaleString('en-US')]],
       }[name]?.() ?? [...(form.facts ?? [['form', name]]), ['points', total()], ['morph', `${Math.round(morph * 100)}%`], ['board', state.project.board.items.length]].slice(0, 4);
       return { rows, fps: still.matches ? 0 : Math.round(fps), clock };
     },
