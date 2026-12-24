@@ -358,11 +358,11 @@ function play(n) {
   const take = film; reel = n;
   if (n === TOP.length) { $('cue').hidden = false; $('cue').classList.add('end'); $('cue-say').textContent = 'overmind'; reel = -1; return; }
   stage.film(true); pickForm(TOP[n]); $('cue').hidden = true;
-  setTimeout(() => film === take && play(n + 1), n === 0 ? 9000 : TOP[n] === 'fleet' ? 7500 : 6000);
+  setTimeout(() => film === take && play(n + 1), n === 0 ? 12000 : TOP[n] === 'fleet' ? 7500 : 6000);
 }
 function roll() {
   document.documentElement.requestFullscreen?.().catch(() => {}); $('cue').classList.add('go'); const take = film;
-  setTimeout(() => { if (film !== take) return; if (top) return play(0); boot(() => { if (film !== take) return; stage.film(true); pickForm('ship'); }); $('cue').hidden = true; }, 2000);
+  setTimeout(() => { if (film !== take) return; boot(() => { if (film !== take) return; if (top) return play(0); stage.film(true); pickForm('ship'); }); $('cue').hidden = true; }, 2000);
 }
 function cut() { film = 0; reel = -1; stage.film(false); document.body.classList.remove('film'); $('cue').hidden = $('boot').hidden = true; }
 const waiting = () => !$('cue').hidden && !['go', 'wait', 'end'].some((c) => $('cue').classList.contains(c));
@@ -379,7 +379,7 @@ function boot(done) {
   const take = film, end = () => { if (!live) return; live = false; $('boot').hidden = true; removeEventListener('keydown', end); done?.(); };
   $('letter').textContent = ''; $('boot').hidden = false; card.hidden = true; $('boot').onclick = done ? null : end; if (!done) addEventListener('keydown', end);
   for (const c of [big, small]) { c.width = c === big ? 900 : 200; c.height = c.width; }
-  $('card-name').textContent = state.project.name;
+  $('card-name').textContent = film ? 'Overmind' : state.project.name;
   burst(small.getContext('2d'), 100, 100, 88, 0, '#fff');
   const step = 33, total = letter.length * step;
   (function frame() {

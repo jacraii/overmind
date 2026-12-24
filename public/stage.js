@@ -59,12 +59,13 @@ export function createStage(canvas, under) {
 
   // The reel's scenes, made ahead so nothing stutters while it's being recorded. The ships and the network draw their own detail.
   const FINE = { galaxy: X.galaxy, helix: X.helix, warp: X.warp, wheel: X.wheel, field: F.field, brain: make.brain, city: make.city, swarm: make.swarm, wires: make.wires };
+  const push = () => (name === 'ship' ? 0.8 + 0.3 * smoother(shot / 12) : 0.94 + 0.16 * smoother(shot / 6));
   const made = (id) => reel?.[id] ?? make[id]();
 
   function draw(dt) {
     const { W, H } = view;
     if (!W || !H || !state) return;
-    clock += dt; if (filming) { shot += dt; zoom += ((reel ? 0.94 + 0.16 * smoother(shot / 6) : 1) - zoom) * Math.min(1, dt * 2); } morph = still.matches ? 1 : Math.min(1, morph + dt / (options.quick ? 0.35 : filming && form.scene ? (reel ? 2.6 : 5) : 1.5));
+    clock += dt; if (filming) { shot += dt; zoom += ((reel ? push() : 1) - zoom) * Math.min(1, dt * 2); } morph = still.matches ? 1 : Math.min(1, morph + dt / (options.quick ? 0.35 : filming && form.scene ? (name === 'fleet' ? 2.6 : 5) : 1.5));
     // Fish, then a swarm, then birds
     if (form.hold && !still.matches && (held += dt) > form.hold) { step = (step + 1) % 3; rebuild(name, true); }
     canvas.parentElement.classList.toggle('sea', !!form.scene);
@@ -241,7 +242,7 @@ export function createStage(canvas, under) {
     options,
     get form() { return name; },
     go: (next) => next !== name && rebuild(next, true),
-    film(on) { filming = on; shot = 0; if (!on) reel = null; },
+    film(on) { if (on && !filming) zoom = 0.8; filming = on; shot = 0; if (!on) reel = null; },
     /** Makes the reel's scenes one at a time. Resolves to false if `wanted` stops being true. */
     async prepare(ids, wanted) { const all = {}; for (const id of ids) { await new Promise((r) => setTimeout(r, 30)); if (!wanted()) return false; if (id === 'fleet' || id === 'ship') make[id](); else if (FINE[id]) all[id] = F.densely(FINE[id]); } reel = all; return true; },
     refresh: () => still.matches && draw(0),
