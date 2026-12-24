@@ -1,5 +1,6 @@
 import { createStage, FORMS, mix, theme, SAYS, burst, count, dayKey, still } from '/stage.js';
 import { createDiagrams } from '/diagrams.js';
+import { prepare, listen } from '/attach.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = createStage($('stage'), $('points')), diagrams = createDiagrams();
@@ -26,7 +27,7 @@ async function post(url, body = {}) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     $('toast').hidden = true;
-    return true;
+    return data;
   } catch (e) { toast(e instanceof TypeError ? 'The app stopped. Open Start Overmind again.' : e.message); return false; }
 }
 let toastTimer;
@@ -76,6 +77,7 @@ function render() {
   when('diagrams', state, () => diagrams.update(state));
   when('files', [project.id, project.path, !!project.turn], loadFiles);
   announce(pending);
+  readAloud(project);
 
   const waiting = agents.find((a) => a.status === 'waiting'), working = agents.find((a) => a.status === 'working');
   document.body.dataset.mood = waiting ? 'waiting' : working ? 'working' : 'calm';
@@ -118,7 +120,7 @@ function pickForm(id) { recolor(id); stage.go(id); document.querySelectorAll('#f
 
 function drawRooms() {
   const real = state.agents.filter((a) => a.connected && !a.practice).length;
-  const entry = (id, name, note, status) => tint(el('button', { className: 'room', 'aria-current': room === id, data: { status }, onclick: () => { drafts.set(room, $('text').value); room = id; $('text').value = drafts.get(id) ?? ''; grow(); document.body.dataset.view = 'chat'; tabs(); render(); } },
+  const entry = (id, name, note, status) => tint(el('button', { className: 'room', 'aria-current': room === id, data: { status }, onclick: () => { drafts.set(room, $('text').value); room = id; $('text').value = drafts.get(id) ?? ''; grow(); drawTray(); document.body.dataset.view = 'chat'; tabs(); render(); } },
     el('span', {}, el('strong', { textContent: name }), el('small', { textContent: note }))), id === 'everyone' ? 'user' : id);
   $('rooms').replaceChildren(entry('everyone', 'Everyone', real ? `${real} connected` : 'Practice only', 'idle'),
     ...state.agents.map((a) => entry(a.id, a.name, a.practice && a.status === 'idle' ? a.maker : SAYS[a.status], a.status)));
@@ -141,10 +143,21 @@ function drawMessages() {
     const meta = [m.files?.length && `Changed ${m.files.join(', ')}`, used].filter(Boolean).join('. ');
     return tint(el('article', { className: `msg ${m.from === 'user' ? 'user' : ''} ${m.kind ?? ''}` },
       el('div', { className: 'who' }, nameOf(m.from), el('time', { textContent: time(m.at) })),
-      el('div', { className: 'body' }, format(m.text)), meta && el('div', { className: 'meta', textContent: meta })), m.from);
+      el('div', { className: 'body' }, format(m.text)), ...pictures(m), meta && el('div', { className: 'meta', textContent: meta })), m.from);
   }));
   if (going) showLive(writing);
   box.scrollTop = box.scrollHeight;
+}
+
+// Pictures you sent, stills from your videos, and anything the agent made.
+function pictures(m) {
+  const open = (src, alt) => el('a', { href: src, target: '_blank', rel: 'noopener' }, el('img', { src, alt, loading: 'lazy' })), sent = m.media ?? [], out = [];
+  const plain = sent.filter((p) => p.at === undefined), films = new Map();
+  for (const p of sent) if (p.at !== undefined) films.set(p.name, [...films.get(p.name) ?? [], p]);
+  if (plain.length) out.push(el('div', { className: 'shots' }, ...plain.map((p) => open(`/sent/${p.id}`, p.name))));
+  for (const [name, stills] of films) out.push(el('div', { className: 'shots film' }, el('small', { textContent: `${name}, sent as ${stills.length} still pictures` }), ...stills.map((p) => open(`/sent/${p.id}`, `${p.at.toFixed(1)} seconds`))));
+  if (m.made?.length) out.push(el('div', { className: 'shots' }, el('small', { textContent: `New in the project: ${m.made.join(', ')}` }), ...m.made.map((name, i) => { const src = `/made/${state.project.id}/${room}/${m.id}/${i}`; return /\.(mp4|webm)$/i.test(name) ? el('video', { src, controls: true, preload: 'metadata' }) : open(src, name); })));
+  return out;
 }
 
 function showDelta(d) {
@@ -259,8 +272,10 @@ function beep(...notes) {
     tone.connect(level).connect(audio.destination); tone.start(t); tone.stop(t + 0.25);
   });
 }
+window.speechSynthesis?.getVoices(); // the first ask only starts loading them
+const voiceHere = () => window.speechSynthesis?.getVoices().filter((v) => v.localService && v.lang.startsWith('en')).sort((a, b) => b.lang.includes('GB') - a.lang.includes('GB'))[0];
 function say(words) {
-  const voice = window.speechSynthesis?.getVoices().filter((v) => v.localService && v.lang.startsWith('en')).sort((a, b) => b.lang.includes('GB') - a.lang.includes('GB'))[0];
+  const voice = voiceHere();
   if (!voice) return;
   const line = new SpeechSynthesisUtterance(words); line.voice = voice; line.rate = 1.05; line.pitch = 0.85; speechSynthesis.speak(line);
 }
@@ -269,10 +284,27 @@ function announce(pending) {
   if (sound && known) for (const p of pending) if (!known.includes(p.id)) { beep(660, 880, 1320); say(`${nameOf(p.agent)} needs you.`); }
   known = ids;
 }
+// Reads replies that arrive after it was turned on, in the open project.
+let aloud = 0;
+function readAloud(project) {
+  if (!aloud) return;
+  const fresh = Object.values(project.rooms).flat().filter((m) => m.at > aloud && m.from !== 'user' && !m.kind).sort((a, b) => a.at - b.at);
+  for (const m of fresh) {
+    aloud = Math.max(aloud, m.at);
+    const words = m.text.replace(/```[\s\S]*?(```|$)/g, ' There is code in the chat. ').replace(/https?:\/\/\S+/g, 'a link').replace(/[*_`#>|]/g, '');
+    say(`${nameOf(m.from)} says: ${words.length > 700 ? `${words.slice(0, 700)}. The rest is in the chat.` : words}`);
+  }
+}
 const flip = (id, on) => $(id).setAttribute('aria-checked', on);
 $('sound').onclick = () => {
   sound = !sound; flip('sound', sound);
   if (sound) { audio ??= new AudioContext(); audio.resume(); beep(440, 660, 880); say('Overmind online.'); } else window.speechSynthesis?.cancel();
+};
+flip('aloud', false);
+$('aloud').onclick = () => {
+  if (!aloud && !voiceHere()) return toast('No English voice was found on this computer. Try again in a moment.');
+  aloud = aloud ? 0 : Date.now(); flip('aloud', !!aloud);
+  if (!aloud) window.speechSynthesis?.cancel(); else say('I will read replies out loud.');
 };
 let cycle = false, cycled = 0, cuts = false;
 for (const id of ['labels', 'spin']) { flip(id, true); $(id).onclick = () => { stage.options[id] = !stage.options[id]; flip(id, stage.options[id]); stage.refresh(); }; }
@@ -318,11 +350,61 @@ box.oninput = grow;
 box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); } };
 $('composer').onsubmit = async (e) => {
   e.preventDefault();
-  const text = box.value, sentTo = room;
-  if (!text.trim() || $('send').disabled) return;
+  const text = box.value, sentTo = room, media = trays.get(sentTo) ?? [];
+  if ((!text.trim() && !media.length) || $('send').disabled) return;
+  if (loading) return toast('Still getting your files ready.');
   $('send').disabled = true;
-  if (await post('/api/message', { roomId: sentTo, text })) { drafts.delete(sentTo); if (room === sentTo && box.value === text) { box.value = ''; grow(); } }
+  if (await post('/api/message', { roomId: sentTo, text, media })) { drafts.delete(sentTo); trays.set(sentTo, (trays.get(sentTo) ?? []).filter((p) => !media.includes(p))); drawTray(); if (room === sentTo && box.value === text) { box.value = ''; grow(); } }
   $('send').disabled = false;
+};
+// Pictures and videos: the button, paste, or drop
+const trays = new Map();
+let loading = 0;
+function drawTray() {
+  const items = trays.get(room) ?? [];
+  $('tray').hidden = !items.length && !loading;
+  $('tray').replaceChildren(...items.map((p) => el('div', {}, el('img', { src: `/sent/${p.id}`, alt: p.name, title: p.name }), p.at !== undefined && el('small', { textContent: `${p.at.toFixed(1)}s` }),
+    el('button', { type: 'button', textContent: '×', 'aria-label': `Remove ${p.name}`, onclick: () => { trays.set(room, items.filter((x) => x !== p)); drawTray(); } }))), ...(loading ? [el('span', { textContent: 'Getting it ready' })] : []));
+}
+async function attach(files) {
+  const to = room;
+  for (const file of files) {
+    loading += 1; drawTray();
+    try {
+      const had = trays.get(to)?.length ?? 0, got = await prepare(file);
+      if (had + got.length > 20) throw new Error('That is too many. Send up to 20 pictures at a time. A video counts as 4 to 10.');
+      trays.set(to, [...trays.get(to) ?? [], ...got]);
+    } catch (e) { toast(e instanceof TypeError ? 'The app stopped. Open Start Overmind again.' : e.message); }
+    loading -= 1; drawTray();
+  }
+}
+$('attach').onclick = () => $('files').click();
+$('files').onchange = (e) => { attach([...e.target.files]); e.target.value = ''; };
+box.onpaste = (e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); attach(files); } };
+const talk = document.querySelector('.talk'), carries = (e) => e.dataTransfer?.types.includes('Files');
+// Anywhere on the page, so a near miss doesn't open the file instead of the app
+addEventListener('dragover', (e) => { if (carries(e)) { e.preventDefault(); talk.classList.add('drop'); } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) talk.classList.remove('drop'); });
+addEventListener('drop', (e) => { if (carries(e)) { e.preventDefault(); talk.classList.remove('drop'); attach([...e.dataTransfer.files]); } });
+
+// Talk, then press again. The words land in the box so you can fix them before sending.
+let taping = null;
+const micSays = (words, on = false, off = false) => { $('mic').textContent = words; $('mic').setAttribute('aria-pressed', on); $('mic').disabled = off; };
+async function endTalk() {
+  const tape = taping; if (!tape) return;
+  taping = null; micSays('Writing', false, true);
+  if (!state.voiceReady) toast('First time: getting the free speech model, about 77 MB. It stays on this computer.');
+  try {
+    const words = await tape.stop();
+    if (!words) throw new Error('I didn\'t catch any words. Try again.');
+    if (tape.room === room) { box.value = [box.value.trimEnd(), words].filter(Boolean).join(' '); grow(); box.focus(); } else drafts.set(tape.room, [drafts.get(tape.room)?.trimEnd(), words].filter(Boolean).join(' '));
+  } catch (e) { toast(e instanceof TypeError ? 'The app stopped. Open Start Overmind again.' : e.message); }
+  micSays('Talk');
+}
+$('mic').onclick = async () => {
+  if (taping) return endTalk();
+  window.speechSynthesis?.cancel(); micSays('Talk', false, true);
+  try { taping = Object.assign(await listen(120_000, endTalk), { room }); micSays('Listening, press when done', true); } catch (e) { micSays('Talk'); toast(e.message); }
 };
 $('stop').onclick = () => post('/api/stop');
 $('project').onchange = (e) => post('/api/project/open', { projectId: e.target.value });

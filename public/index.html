@@ -20,7 +20,7 @@
     <div class="switches">
       <button class="switch" id="labels" role="switch">Labels</button><button class="switch" id="spin" role="switch">Spin</button>
       <button class="switch" id="cycle" role="switch">Cycle</button><button class="switch" id="cuts" role="switch" title="A new scene every second, like the videos">Fast cuts</button>
-      <button class="switch" id="sound" role="switch">Sound</button>
+      <button class="switch" id="sound" role="switch">Sound</button><button class="switch" id="aloud" role="switch" title="Reads new replies out loud with a voice on this computer">Speak</button>
     </div>
   </section>
   <canvas id="mini" aria-hidden="true"></canvas>
@@ -59,10 +59,11 @@
   <section id="reviews" aria-label="Reviews" aria-live="polite"></section>
   <div id="messages" role="log" aria-live="polite"></div>
   <form id="composer">
-    <label for="text" id="prompt"></label>
-    <textarea id="text" rows="1" aria-label="Message"></textarea>
-    <button type="button" id="stop" class="quiet" hidden>Stop</button>
-    <button id="send">Send</button>
+    <div id="tray" aria-label="Attached" hidden></div>
+    <div class="line"><label for="text" id="prompt"></label><textarea id="text" rows="1" aria-label="Message"></textarea></div>
+    <div class="line"><button type="button" id="attach" class="quiet" title="Or paste, or drop files here">Add picture or video</button><button type="button" id="mic" class="quiet" aria-pressed="false">Talk</button><span class="gap"></span>
+      <button type="button" id="stop" class="quiet" hidden>Stop</button><button id="send">Send</button></div>
+    <input type="file" id="files" accept="image/*,video/*" multiple hidden>
   </form>
   <section class="board" aria-label="Project board" id="board"></section>
 </section>

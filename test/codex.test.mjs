@@ -86,3 +86,10 @@ test('Codex is not connected until someone signs in, and keys and other logins n
   assert.deepEqual(limitsFrom({ primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 1893456000 }, secondary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: null } }), { fiveHour: { percent: 12, resetsAt: '2030-01-01T00:00:00.000Z' }, week: { percent: 5, resetsAt: null } });
   assert.equal(limitsFrom(null), null);
 });
+
+test('Codex gets the picture itself', slow, async (t) => {
+  const s = await setup(t, [message('nice')]), file = path.join(s.home, 'a.png');
+  fs.writeFileSync(file, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+  await s.run([], { images: [{ file, type: 'image/png', label: '[Picture 1: a.png]' }] });
+  assert.match(heard(s), /\[Picture 1: a\.png\]/); assert.match(heard(s), /"type":"input_image","image_url":"data:image\/png;base64/);
+});

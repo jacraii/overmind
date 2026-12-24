@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store } from './lib/store.mjs';
 import { Hub, UserError } from './lib/hub.mjs';
 import { Duet, findRepo } from './lib/duet.mjs';
+import { projectMedia, savePicture, savedPicture, sendFile } from './lib/media.mjs';
+import { MOST, createHearing, loudness } from './lib/hear.mjs';
 import { createMonitor, listFiles } from './lib/system.mjs';
 import { createClaude } from './lib/agents/claude.mjs';
 import { createPractice } from './lib/agents/practice.mjs';
@@ -18,6 +20,7 @@ const FILES = {
   '/': ['public/index.html', 'text/html; charset=utf-8'],
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
+  '/attach.js': ['public/attach.js', 'text/javascript; charset=utf-8'],
   '/diagrams.js': ['public/diagrams.js', 'text/javascript; charset=utf-8'],
   '/forms.js': ['public/forms.js', 'text/javascript; charset=utf-8'],
   '/scenes.js': ['public/scenes.js', 'text/javascript; charset=utf-8'],
@@ -28,7 +31,7 @@ const FILES = {
   '/crt.woff2': [path.join(FONTS, '@fontsource/vt323/files/vt323-latin-400-normal.woff2'), 'font/woff2'],
 };
 const HEADERS = {
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store',
 };
 
@@ -45,7 +48,7 @@ export function createServer(hub, { port }) {
   setInterval(() => { if (screens.size) push('system', { system: read() }); }, 2000).unref();
 
   const actions = {
-    '/api/message': (b) => hub.send(b.projectId, b.roomId, b.text),
+    '/api/message': (b) => { hub.send(b.projectId, b.roomId, b.text, { media: b.media }); },
     '/api/stop': (b) => hub.stop(b.projectId),
     '/api/review': (b) => hub.decide(b.projectId, b.reviewId, b.decision, b.note),
     '/api/board': (b) => hub.editBoard(b.projectId, b.change ?? {}),
@@ -62,6 +65,16 @@ export function createServer(hub, { port }) {
     '/api/project/open': (b) => { hub.store.state.activeProjectId = hub.project(b.projectId).id; hub.changed(); },
   };
 
+  // These take raw bytes instead of JSON.
+  const uploads = {
+    '/api/picture': { type: /^image\//, most: 12_000_000, run: (bytes) => { const id = savePicture(hub.media, bytes); if (!id) throw new UserError('That picture type isn\'t supported.'); return { id }; } },
+    '/api/hear': { type: /^application\/octet-stream$/, most: MOST, run: async (pcm) => {
+      if (!hub.hearing) throw new UserError('Voice typing isn\'t running.');
+      if (pcm.length < 6400 || loudness(pcm) < 0.002) throw new UserError('I didn\'t hear anything. Check your microphone.');
+      try { return { text: await hub.hearing.hear(pcm) }; } catch (e) { throw new UserError(e.message); }
+    } },
+  };
+
   return http.createServer(async (req, res) => {
     const send = (code, body, type = 'application/json') => { res.writeHead(code, { ...HEADERS, 'content-type': type }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
     try {
@@ -76,14 +89,28 @@ export function createServer(hub, { port }) {
           return req.on('close', () => { clearInterval(beat); screens.delete(res); });
         }
         if (pathname === '/api/map') return send(200, await listFiles(hub.project(hub.store.state.activeProjectId).path));
+        const [, kind, ...rest] = pathname.split('/').map(decodeURIComponent);
+        if (kind === 'sent') { const file = savedPicture(hub.media, rest[0]); return file ? sendFile(req, res, file, HEADERS) : send(404, { error: 'Not found.' }); }
+        if (kind === 'made') {
+          // Only files an agent's message really lists, and only inside that project
+          const p = Object.hasOwn(hub.store.state.projects, rest[0]) && hub.store.state.projects[rest[0]], room = p && Object.hasOwn(p.rooms, rest[1]) && p.rooms[rest[1]];
+          const name = room && room.messages.find((m) => m.id === rest[2])?.made?.[Number(rest[3])], file = name && await projectMedia(p.path, name).catch(() => null);
+          return file ? sendFile(req, res, file, HEADERS) : send(404, { error: 'Not found.' });
+        }
         const file = FILES[pathname];
         return file ? send(200, fs.readFileSync(path.resolve(ROOT, file[0])), file[1]) : send(404, { error: 'Not found.' });
       }
-      const action = req.method === 'POST' && Object.hasOwn(actions, pathname) && actions[pathname];
-      if (!action) return send(404, { error: 'Not found.' });
+      const upload = req.method === 'POST' && Object.hasOwn(uploads, pathname) && uploads[pathname];
+      const action = !upload && req.method === 'POST' && Object.hasOwn(actions, pathname) && actions[pathname];
+      if (!action && !upload) return send(404, { error: 'Not found.' });
       const origin = req.headers.origin;
-      if ((origin && !own().some((h) => origin === `http://${h}`)) || !req.headers['content-type']?.startsWith('application/json'))
+      if ((origin && !own().some((h) => origin === `http://${h}`)) || !(upload ? upload.type.test(req.headers['content-type'] ?? '') : req.headers['content-type']?.startsWith('application/json')))
         return send(403, { error: 'Another website tried to use this app, so it was blocked.' });
+      if (upload) {
+        const parts = []; let size = 0;
+        for await (const chunk of req) { size += chunk.length; if (size > upload.most) return send(413, { error: 'That is too big to send.' }); parts.push(chunk); }
+        return send(200, { ok: true, ...await upload.run(Buffer.concat(parts)) });
+      }
       let body = '';
       req.setEncoding('utf8'); // keeps emoji whole when a message arrives in pieces
       for await (const chunk of req) { body += chunk; if (body.length > 300_000) return send(413, { error: 'That is too much to send at once.' }); }
@@ -106,6 +133,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const agents = [createClaude(), createCodex(), createPractice()];
   const hub = new Hub(store, agents);
+  hub.hearing = createHearing(path.join(path.dirname(store.file), 'models'));
   const url = `http://localhost:${PORT}`;
   const open = () => { if (process.argv.includes('--open')) execFile(process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [url], () => {}); };
   const server = createServer(hub, { port: () => PORT });

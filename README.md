@@ -7,6 +7,8 @@ One screen for talking to your coding agents, watching them work and deciding wh
 ## What it does
 
 - **Group chat and solo chats.** Message everyone, one agent, or use `@claude` or `@astra`.
+- **Pictures and videos.** Add, paste or drop them into the chat. Agents can't watch video, so a clip goes as 4 to 10 still pictures without sound. Pictures and videos an agent saves in the project show up in the chat.
+- **Talk.** Press Talk, speak English, press again, and the words land in the message box. [Whisper](https://huggingface.co/onnx-community/whisper-base.en) does this on your computer. The first use downloads it once (about 77 MB). **Speak** reads new replies out loud.
 - **Shared project board.** Every agent gets the goal, to-do list, decisions and latest work before it starts, so you don't repeat yourself.
 - **Approve, Decline, Ask for changes.** File edits and commands that aren't read-only wait for you. Astra's commands always wait, even look-only ones.
 - **Mindview.** Up to 170,000 dots that turn into 35 scenes, from a brain to a city, a galaxy, a storm at sea and fish that become birds. Each scene gives the screen its own color. Click the picture or a scene button to change it. The names in Swarm, Wires, Words, Network, Files, Days and Duet come from your real project, and City has one lit tower per file (the first 150). Everything else, such as the small robots in Swarm, is decoration.
@@ -45,7 +47,7 @@ Work here counts toward your normal Claude and ChatGPT plan limits. A message to
 
 ## Privacy
 
-The app only accepts connections from the computer it runs on. Chats and boards stay in the `data` folder, which is never uploaded to GitHub. What you send to an agent goes to the company that makes it. If you turn on the Duet link, task updates and the agent's final reply are posted to your private GitHub repo.
+The app only accepts connections from the computer it runs on. Chats, boards and pictures you attach stay in the `data` folder, which is never uploaded to GitHub. Your voice never leaves the computer, only the words you choose to send. What you send to an agent, pictures included, goes to the company that makes it. If you turn on the Duet link, task updates and the agent's final reply are posted to your private GitHub repo.
 
 ## For developers
 

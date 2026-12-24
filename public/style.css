@@ -109,9 +109,15 @@ pre { background: #0b0807; border: 1px solid var(--line); padding: 9px 11px; ove
 code { font: .9em var(--mono); background: #1d1815; padding: 1px 4px; }
 .msg ul, .msg ol { padding-left: 19px; }
 .empty { padding-top: 14px; color: var(--soft); display: grid; gap: 8px; justify-items: start; } .empty h2 { color: var(--text); font-size: 15px; }
-#composer { display: flex; gap: 8px; align-items: center; padding: 9px 12px 9px 16px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12.5px; background: #0c0807; }
+#composer { display: grid; gap: 7px; padding: 9px 12px 9px 16px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12.5px; background: #0c0807; }
 #prompt { color: var(--coral); font-weight: 700; white-space: nowrap; }
-#text { resize: none; overflow-x: hidden; max-height: 160px; min-width: 0; border: 0; background: none; padding: 5px 0; caret-color: var(--coral); caret-shape: block; } #text:focus { outline: 0; } #composer:focus-within { box-shadow: inset 2px 0 0 var(--coral); }
+#composer .line { display: flex; gap: 7px; align-items: center; min-width: 0; } #composer .gap { flex: 1; } #composer .line button { padding-inline: 10px; white-space: nowrap; }
+#mic[aria-pressed=true] { background: var(--coral); border-color: var(--coral); color: #160a05; animation: listen 1.2s infinite alternate; } @keyframes listen { to { opacity: .6; } } @media (prefers-reduced-motion: reduce) { #mic { animation: none !important; } }
+#tray { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--soft); } #tray div { position: relative; } #tray img { height: 46px; max-width: 90px; object-fit: cover; display: block; border: 1px solid var(--edge); }
+#tray small { position: absolute; left: 0; bottom: 0; background: #000c; color: #fff; font-size: 10px; padding: 0 3px; } #tray button { position: absolute; top: 0; right: 0; width: 20px; height: 20px; padding: 0; line-height: 1; background: #000; color: #fff; border-color: var(--edge); }
+.talk.drop #composer { box-shadow: inset 0 0 0 2px var(--coral); }
+.shots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .shots img { height: 120px; max-width: 100%; object-fit: contain; background: #0b0807; border: 1px solid var(--line); display: block; } .shots.film img { height: 58px; } .shots video { width: 100%; max-height: 260px; background: #0b0807; border: 1px solid var(--line); } .shots small { width: 100%; color: var(--soft); font: 11px var(--mono); }
+#text { resize: none; flex: 1; overflow-x: hidden; max-height: 160px; min-width: 0; border: 0; background: none; padding: 5px 0; caret-color: var(--coral); caret-shape: block; } #text:focus { outline: 0; } #composer:focus-within { box-shadow: inset 2px 0 0 var(--coral); }
 .board { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; }
 body[data-view=desk] .board { display: grid; gap: 16px; align-content: start; } body[data-view=desk] :is(#messages, #composer) { display: none; }
 .board h2 { font-size: 13px; } .board h2 + p { margin-top: 3px; }
